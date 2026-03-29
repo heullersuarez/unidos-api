@@ -1,0 +1,1090 @@
+================================================================================
+                          UNIDOS API — DOCUMENTAÇÃO
+================================================================================
+
+Base URL: http://localhost:3000
+Porta:    3000
+
+AUTENTICAÇÃO
+  Todas as rotas marcadas com [AUTH] exigem o header:
+    Authorization: Bearer <token>
+
+  Rotas marcadas com [ADMIN] exigem isAdmin: true no token.
+  Rotas marcadas com [PUBLICA] não exigem token.
+
+FORMATO DE ERRO PADRÃO
+  { "error": "Mensagem descritiva do erro" }
+
+CÓDIGOS HTTP
+  200 — Sucesso
+  201 — Criado com sucesso
+  400 — Dados inválidos ou regra de negócio violada
+  401 — Não autenticado / token inválido ou expirado
+  403 — Autenticado, mas sem permissão de admin
+  404 — Recurso não encontrado
+  409 — Conflito — registro duplicado (ex: CPF, número de camisa)
+  500 — Erro interno do servidor
+
+================================================================================
+                               ENUMS DE REFERÊNCIA
+================================================================================
+
+  category (jogadores/partidas) : "novos" | "veteranos"
+  result (partidas)             : "win" | "draw" | "loss"
+  team (match_players)          : "team1" | "team2"
+  role (match_players)          : "starter" | "substitute"
+  transaction.type              : "income" | "expense"
+  transaction.category          : "monthly_fee" | "sponsorship" | "raffle"
+                                  "simple" | "materials" | "referee" | "other"
+  transaction.status            : "pending" | "finished"
+  suspension.reason             : "permanente" | "saida_sem_debitos"
+                                  "saida_com_debitos" | "machucado"
+
+================================================================================
+                                 AUTH ROUTES
+================================================================================
+
+POST /auth/login                                                      [PUBLICA]
+  Realiza login com CPF e senha.
+
+  Body:
+    {
+      "cpf": "12345678909",
+      "password": "123456"
+    }
+
+  Response 200:
+    {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "player": {
+        "id": "uuid",
+        "fullName": "João Silva",
+        "nickname": "Joãozinho",
+        "isAdmin": false,
+        "mustChangePassword": true
+      }
+    }
+
+--------------------------------------------------------------------------------
+
+POST /auth/logout                                                       [AUTH]
+  Invalida a sessão. O cliente deve descartar o token localmente.
+
+  Response 200:
+    { "message": "Logout realizado com sucesso" }
+
+--------------------------------------------------------------------------------
+
+POST /auth/change-password                                              [AUTH]
+  Altera a senha do jogador autenticado.
+
+  Body:
+    {
+      "currentPassword": "123456",
+      "newPassword": "novaSenha123"
+    }
+
+  Regras:
+    - newPassword deve ter no mínimo 6 caracteres
+
+  Response 200:
+    { "message": "Senha alterada com sucesso" }
+
+--------------------------------------------------------------------------------
+
+POST /auth/recover-password/verify-identity                          [PUBLICA]
+  Passo 1 da recuperação de senha.
+  Verifica CPF + telefone e gera um código OTP (6 dígitos).
+  Em produção: enviado via SMS/email.
+  Em desenvolvimento: impresso no log do servidor.
+
+  Body:
+    {
+      "cpf": "12345678909",
+      "phoneNumber": "11999999999"
+    }
+
+  Response 200:
+    { "message": "Código enviado. Verifique seu telefone." }
+
+--------------------------------------------------------------------------------
+
+POST /auth/recover-password/verify-code                              [PUBLICA]
+  Passo 2 da recuperação de senha.
+  Valida o código OTP (expira em 5 minutos) e retorna um resetToken.
+
+  Body:
+    {
+      "cpf": "12345678909",
+      "code": "482931"
+    }
+
+  Response 200:
+    { "resetToken": "eyJ..." }
+
+--------------------------------------------------------------------------------
+
+POST /auth/recover-password/reset                                    [PUBLICA]
+  Passo 3 da recuperação de senha.
+  Define uma nova senha usando o resetToken (expira em 10 minutos).
+
+  Body:
+    {
+      "resetToken": "eyJ...",
+      "newPassword": "novaSenha123"
+    }
+
+  Regras:
+    - newPassword deve ter no mínimo 6 caracteres
+
+  Response 200:
+    { "message": "Senha redefinida com sucesso" }
+
+================================================================================
+                                PLAYERS ROUTES
+================================================================================
+
+GET /players                                                            [AUTH]
+  Lista todos os jogadores.
+
+  Query params:
+    category  = "novos" | "veteranos"
+    suspended = "true" | "false"
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "cpf": "12345678909",
+        "fullName": "João Silva",
+        "nickname": "Joãozinho",
+        "birthDate": "1995-06-15T00:00:00.000Z",
+        "category": "novos",
+        "jerseyNumber": 10,
+        "position": "Atacante",
+        "phoneNumber": "11999999999",
+        "profilePhoto": "https://...",
+        "mustChangePassword": true,
+        "isAdmin": false,
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "suspensions": []
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /players/birthdays                                                  [AUTH]
+  Lista jogadores ativos (sem suspensão) ordenados pelos próximos aniversários.
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "fullName": "João Silva",
+        "nickname": "Joãozinho",
+        "birthDate": "1995-06-15T00:00:00.000Z",
+        "profilePhoto": "https://..."
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /players/:id                                                        [AUTH]
+  Retorna detalhes de um jogador incluindo suspensões e troféus.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "cpf": "12345678909",
+      "fullName": "João Silva",
+      "nickname": "Joãozinho",
+      "birthDate": "1995-06-15T00:00:00.000Z",
+      "category": "novos",
+      "jerseyNumber": 10,
+      "position": "Atacante",
+      "phoneNumber": "11999999999",
+      "profilePhoto": "https://...",
+      "mustChangePassword": false,
+      "isAdmin": false,
+      "createdAt": "...",
+      "updatedAt": "...",
+      "suspensions": [],
+      "playerTrophies": [
+        {
+          "id": "uuid",
+          "quantity": 2,
+          "trophy": {
+            "id": "uuid",
+            "name": "Artilheiro",
+            "imageUrl": "https://...",
+            "hasPoints": true,
+            "points": 10
+          }
+        }
+      ]
+    }
+
+  Response 404:
+    { "error": "Jogador não encontrado" }
+
+--------------------------------------------------------------------------------
+
+GET /players/:id/stats                                                  [AUTH]
+  Retorna estatísticas acumuladas do jogador.
+
+  Response 200:
+    {
+      "totalMatches": 20,
+      "totalGoals": 8,
+      "totalOwnGoals": 1,
+      "totalYellowCards": 3,
+      "totalSecondYellow": 1,
+      "totalRedCards": 0,
+      "wins": 12,
+      "draws": 4,
+      "losses": 4,
+      "manOfTheMatch": 2
+    }
+
+--------------------------------------------------------------------------------
+
+POST /players                                                     [AUTH][ADMIN]
+  Cria um novo jogador.
+
+  Regras:
+    - CPF validado com algoritmo de dígitos verificadores brasileiro
+    - jerseyNumber único por category
+    - Senha padrão: "123456" com mustChangePassword: true
+    - Gera monthly_payments do mês atual até dezembro do ano corrente
+
+  Body:
+    {
+      "cpf": "12345678909",         (obrigatório)
+      "fullName": "João Silva",     (obrigatório)
+      "birthDate": "1995-06-15",    (obrigatório)
+      "category": "novos",          (obrigatório) "novos" | "veteranos"
+      "jerseyNumber": 10,           (obrigatório) único por category
+      "nickname": "Joãozinho",      (opcional)
+      "position": "Atacante",       (opcional)
+      "phoneNumber": "11999999999", (opcional)
+      "profilePhoto": "https://...", (opcional) URL ou base64
+      "isAdmin": false              (opcional) default: false
+    }
+
+  Response 201:
+    { ...player object sem passwordHash }
+
+  Erros possíveis:
+    400 — "CPF inválido"
+    400 — "Campos obrigatórios: cpf, fullName, birthDate, category, jerseyNumber"
+    409 — "Registro duplicado" (CPF ou jerseyNumber+category já existem)
+
+--------------------------------------------------------------------------------
+
+PUT /players/:id                                                  [AUTH][ADMIN]
+  Edita um jogador. Todos os campos são opcionais (patch parcial).
+
+  Body (todos opcionais):
+    {
+      "cpf": "12345678909",
+      "fullName": "Novo Nome",
+      "nickname": "Novo Apelido",
+      "birthDate": "1995-06-15",
+      "category": "veteranos",
+      "jerseyNumber": 11,
+      "position": "Goleiro",
+      "phoneNumber": "11988888888",
+      "profilePhoto": "https://...",
+      "isAdmin": true
+    }
+
+  Response 200:
+    { ...player object atualizado sem passwordHash }
+
+--------------------------------------------------------------------------------
+
+DELETE /players/:id                                               [AUTH][ADMIN]
+  Remove permanentemente um jogador.
+
+  Response 200:
+    { "message": "Jogador removido com sucesso" }
+
+================================================================================
+                                MATCHES ROUTES
+================================================================================
+
+GET /matches                                                            [AUTH]
+  Lista partidas ordenadas por data decrescente.
+
+  Query params:
+    category = "novos" | "veteranos"
+    date     = "2026-03-29"  (filtra por dia)
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "date": "2026-03-29T15:00:00.000Z",
+        "category": "novos",
+        "goalsFor": 3,
+        "goalsAgainst": 1,
+        "result": "win",
+        "team1Color": "#FF0000",
+        "team2Color": "#0000FF",
+        "manOfTheMatchId": "uuid",
+        "manOfTheMatch": { "id": "uuid", "fullName": "...", "nickname": "..." },
+        "observations": null,
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /matches/:id                                                        [AUTH]
+  Retorna partida com lineup completo.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "date": "...",
+      "category": "novos",
+      "goalsFor": 3,
+      "goalsAgainst": 1,
+      "result": "win",
+      "team1Color": "#FF0000",
+      "team2Color": "#0000FF",
+      "manOfTheMatchId": "uuid",
+      "observations": null,
+      "createdAt": "...",
+      "updatedAt": "...",
+      "manOfTheMatch": { "id": "uuid", "fullName": "...", "nickname": "..." },
+      "matchPlayers": [
+        {
+          "id": "uuid",
+          "matchId": "uuid",
+          "playerId": "uuid",
+          "team": "team1",
+          "role": "starter",
+          "goals": 1,
+          "ownGoals": 0,
+          "yellowCard": false,
+          "secondYellowCard": false,
+          "redCard": false,
+          "player": {
+            "id": "uuid",
+            "fullName": "João Silva",
+            "nickname": "Joãozinho",
+            "jerseyNumber": 10,
+            "position": "Atacante"
+          }
+        }
+      ]
+    }
+
+--------------------------------------------------------------------------------
+
+POST /matches                                                     [AUTH][ADMIN]
+  Cria uma partida com lineup completo.
+
+  Regras:
+    - Mínimo 8 jogadores por time (titulares + reservas)
+    - team1Color != team2Color
+    - manOfTheMatchId deve estar no array players
+    - Jogadores suspensos são recusados (retorna lista de IDs suspensos)
+    - result é derivado automaticamente dos gols
+    - Multas de cartão são criadas automaticamente como financial_transactions
+      (status: "pending", category: "other")
+    - Warning se soma de gols individuais divergir do placar
+
+  Body:
+    {
+      "date": "2026-03-29T15:00:00.000Z",  (obrigatório)
+      "category": "novos",                  (obrigatório)
+      "goalsFor": 3,                        (obrigatório)
+      "goalsAgainst": 1,                    (obrigatório)
+      "team1Color": "#FF0000",              (obrigatório) formato hex #RRGGBB
+      "team2Color": "#0000FF",              (obrigatório) diferente de team1Color
+      "manOfTheMatchId": "uuid",            (obrigatório) deve estar em players
+      "observations": "Ótima partida",      (opcional)
+      "players": [                          (obrigatório) mínimo 8 por time
+        {
+          "playerId": "uuid",
+          "team": "team1",                  "team1" | "team2"
+          "role": "starter",               "starter" | "substitute"
+          "goals": 1,                       default: 0
+          "ownGoals": 0,                    default: 0
+          "yellowCard": false,              default: false
+          "secondYellowCard": false,        default: false
+          "redCard": false                  default: false
+        }
+      ]
+    }
+
+  Response 201:
+    {
+      ...match object com matchPlayers e manOfTheMatch,
+      "warnings": ["A soma dos gols individuais diverge do placar informado"]
+    }
+
+  Erros possíveis:
+    400 — "Cada time deve ter no mínimo 8 jogadores"
+    400 — "As cores dos times devem ser diferentes"
+    400 — "O craque da partida deve estar no lineup"
+    400 — "Jogadores suspensos não podem ser adicionados ao lineup"
+           + "suspendedIds": ["uuid", ...]
+
+--------------------------------------------------------------------------------
+
+PUT /matches/:id                                                  [AUTH][ADMIN]
+  Edita uma partida. Todos os campos são opcionais.
+  Se "players" for enviado, o lineup é substituído inteiramente.
+
+  Body (todos opcionais):
+    {
+      "date": "2026-03-29T15:00:00.000Z",
+      "category": "novos",
+      "goalsFor": 3,
+      "goalsAgainst": 1,
+      "team1Color": "#FF0000",
+      "team2Color": "#0000FF",
+      "manOfTheMatchId": "uuid",
+      "observations": "...",
+      "players": [ ...mesmo formato do POST... ]
+    }
+
+  Response 200:
+    { ...match object completo }
+
+--------------------------------------------------------------------------------
+
+DELETE /matches/:id                                               [AUTH][ADMIN]
+  Remove uma partida e seu lineup.
+
+  Response 200:
+    { "message": "Partida removida com sucesso" }
+
+================================================================================
+                               FINANCIAL ROUTES
+================================================================================
+
+GET /financial/transactions                                             [AUTH]
+  Lista transações financeiras.
+
+  Query params:
+    type      = "income" | "expense"
+    category  = "monthly_fee" | "sponsorship" | "raffle" | "simple"
+                "materials" | "referee" | "other"
+    startDate = "2026-01-01"
+    endDate   = "2026-12-31"
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "type": "income",
+        "category": "sponsorship",
+        "amount": "500.00",
+        "description": "Patrocínio XYZ",
+        "playerId": null,
+        "player": null,
+        "date": "2026-03-01T00:00:00.000Z",
+        "status": "finished",
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /financial/summary                                                  [AUTH]
+  Retorna saldo, total de receitas e despesas (apenas status "finished").
+
+  Response 200:
+    {
+      "totalIncome": 1500.00,
+      "totalExpense": 600.00,
+      "balance": 900.00
+    }
+
+--------------------------------------------------------------------------------
+
+POST /financial/transactions                                      [AUTH][ADMIN]
+  Cria uma transação manual.
+  ATENÇÃO: category "monthly_fee" é proibida — use PATCH /monthly-payments/:id/pay
+
+  Body:
+    {
+      "type": "expense",              (obrigatório) "income" | "expense"
+      "category": "referee",          (obrigatório) qualquer exceto "monthly_fee"
+      "amount": 150.00,               (obrigatório) deve ser > 0
+      "date": "2026-03-29",           (obrigatório)
+      "description": "Árbitro jogo",  (opcional)
+      "playerId": "uuid",             (opcional)
+      "status": "finished"            (opcional) "pending" | "finished", default: "finished"
+    }
+
+  Response 201:
+    { ...transaction object }
+
+--------------------------------------------------------------------------------
+
+PUT /financial/transactions/:id                                   [AUTH][ADMIN]
+  Edita uma transação. Todos os campos opcionais.
+  Transações de category "monthly_fee" não podem ser editadas diretamente.
+
+  Body (todos opcionais):
+    {
+      "type": "income",
+      "category": "raffle",
+      "amount": 200.00,
+      "description": "Novo texto",
+      "playerId": "uuid",
+      "date": "2026-03-29",
+      "status": "finished"
+    }
+
+  Response 200:
+    { ...transaction object }
+
+--------------------------------------------------------------------------------
+
+DELETE /financial/transactions/:id                                [AUTH][ADMIN]
+  Remove uma transação.
+
+  Response 200:
+    { "message": "Transação removida com sucesso" }
+
+================================================================================
+                            MONTHLY PAYMENTS ROUTES
+================================================================================
+
+GET /monthly-payments                                                   [AUTH]
+  Lista mensalidades.
+
+  Query params:
+    player_id = "uuid"
+    year      = 2026
+    month     = 3
+    paid      = "true" | "false"
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "playerId": "uuid",
+        "month": 3,
+        "year": 2026,
+        "amount": "30.00",
+        "paid": false,
+        "paidAt": null,
+        "financialTransactionId": null,
+        "createdAt": "...",
+        "updatedAt": "...",
+        "player": {
+          "id": "uuid",
+          "fullName": "João Silva",
+          "nickname": "Joãozinho",
+          "category": "novos"
+        }
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /monthly-payments/summary                                           [AUTH]
+  Resumo financeiro de mensalidades.
+
+  Query params:
+    year  = 2026
+    month = 3
+
+  Response 200:
+    {
+      "total": 20,
+      "paidCount": 15,
+      "unpaidCount": 5,
+      "totalCollected": 450.00,
+      "defaulters": [
+        {
+          "playerId": "uuid",
+          "playerName": "João Silva",
+          "month": 3,
+          "year": 2026,
+          "amount": "30.00"
+        }
+      ]
+    }
+
+--------------------------------------------------------------------------------
+
+PATCH /monthly-payments/:id/pay                                   [AUTH][ADMIN]
+  Marca a mensalidade como paga.
+  Cria automaticamente uma financial_transaction (category: "monthly_fee",
+  status: "finished") e vincula à mensalidade.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "paid": true,
+      "paidAt": "2026-03-29T20:00:00.000Z",
+      "financialTransactionId": "uuid",
+      ...
+    }
+
+  Erros possíveis:
+    400 — "Mensalidade já está paga"
+    404 — "Mensalidade não encontrada"
+
+--------------------------------------------------------------------------------
+
+PATCH /monthly-payments/:id/unpay                                 [AUTH][ADMIN]
+  Reverte o pagamento de uma mensalidade.
+  Remove automaticamente a financial_transaction vinculada.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "paid": false,
+      "paidAt": null,
+      "financialTransactionId": null,
+      ...
+    }
+
+  Erros possíveis:
+    400 — "Mensalidade não está paga"
+    404 — "Mensalidade não encontrada"
+
+================================================================================
+                              SUSPENSIONS ROUTES
+================================================================================
+
+GET /suspensions                                                        [AUTH]
+  Lista todas as suspensões ativas.
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "playerId": "uuid",
+        "reason": "saida_com_debitos",
+        "debtAmount": "150.00",
+        "createdAt": "...",
+        "updatedAt": "...",
+        "player": {
+          "id": "uuid",
+          "fullName": "João Silva",
+          "nickname": "Joãozinho",
+          "category": "novos",
+          "jerseyNumber": 10
+        }
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+POST /suspensions                                                 [AUTH][ADMIN]
+  Suspende um jogador. Um jogador só pode ter uma suspensão ativa por vez.
+  Jogador suspenso não é excluído, apenas filtrado em lineup e financeiro.
+
+  Body:
+    {
+      "playerId": "uuid",          (obrigatório)
+      "reason": "saida_com_debitos", (obrigatório)
+                                    "permanente" | "saida_sem_debitos"
+                                    "saida_com_debitos" | "machucado"
+      "debtAmount": 150.00         (opcional) relevante para "saida_com_debitos"
+    }
+
+  Response 201:
+    { ...suspension object com player }
+
+  Erros possíveis:
+    404 — "Jogador não encontrado"
+    409 — "Jogador já está suspenso"
+
+--------------------------------------------------------------------------------
+
+DELETE /suspensions/:id                                           [AUTH][ADMIN]
+  Reintegra o jogador (remove a suspensão).
+
+  Response 200:
+    { "message": "Suspensão removida com sucesso" }
+
+================================================================================
+                               TROPHIES ROUTES
+================================================================================
+
+GET /trophies                                                           [AUTH]
+  Lista todos os troféus ordenados por nome.
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "name": "Artilheiro",
+        "imageUrl": "https://...",
+        "hasPoints": true,
+        "points": 10,
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+POST /trophies                                                    [AUTH][ADMIN]
+  Cria um troféu.
+
+  Body:
+    {
+      "name": "Artilheiro",       (obrigatório)
+      "imageUrl": "https://...",  (opcional)
+      "hasPoints": true,          (opcional) default: false
+      "points": 10                (opcional) default: 0
+    }
+
+  Response 201:
+    { ...trophy object }
+
+--------------------------------------------------------------------------------
+
+PUT /trophies/:id                                                 [AUTH][ADMIN]
+  Edita um troféu. Todos os campos opcionais.
+
+  Body (todos opcionais):
+    {
+      "name": "Artilheiro do Mês",
+      "imageUrl": "https://...",
+      "hasPoints": true,
+      "points": 15
+    }
+
+  Response 200:
+    { ...trophy object }
+
+--------------------------------------------------------------------------------
+
+DELETE /trophies/:id                                              [AUTH][ADMIN]
+  Remove um troféu.
+
+  Response 200:
+    { "message": "Troféu removido com sucesso" }
+
+================================================================================
+                            PLAYER TROPHIES ROUTES
+================================================================================
+
+GET /player-trophies                                                    [AUTH]
+  Lista atribuições de troféus a jogadores.
+
+  Query params:
+    player_id = "uuid"
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "playerId": "uuid",
+        "trophyId": "uuid",
+        "quantity": 2,
+        "createdAt": "...",
+        "updatedAt": "...",
+        "player": {
+          "id": "uuid",
+          "fullName": "João Silva",
+          "nickname": "Joãozinho"
+        },
+        "trophy": {
+          "id": "uuid",
+          "name": "Artilheiro",
+          "imageUrl": "https://...",
+          "hasPoints": true,
+          "points": 10
+        }
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+PUT /player-trophies                                              [AUTH][ADMIN]
+  Atribui ou atualiza a quantidade de um troféu para um jogador (upsert).
+  Enviar quantity: 0 REMOVE o troféu do jogador.
+
+  Body:
+    {
+      "playerId": "uuid",   (obrigatório)
+      "trophyId": "uuid",   (obrigatório)
+      "quantity": 2         (obrigatório) 0 = remove; >= 1 = atribui/atualiza
+    }
+
+  Response 200 (se quantity >= 1):
+    { ...playerTrophy object com trophy }
+
+  Response 200 (se quantity = 0):
+    { "message": "Troféu removido do jogador" }
+
+================================================================================
+                               RANKING ROUTE
+================================================================================
+
+GET /ranking                                                            [AUTH]
+  Retorna o ranking geral calculado com dense ranking (empate = mesma posição).
+  Jogadores suspensos são excluídos do ranking.
+
+  Query params:
+    category = "novos" | "veteranos"
+    sort     = "goals"  (ordena secundariamente por gols)
+
+  Fórmula de pontuação (configurável em /settings):
+    + points_presence        por partida jogada
+    + points_win             por vitória
+    + points_draw            por empate
+    + points_goal            por gol marcado
+    + points_own_goal        por gol contra (valor negativo)
+    + points_yellow_card     por cartão amarelo (valor negativo)
+    + points_second_yellow   por segundo amarelo (valor negativo, substitui amarelo)
+    + points_red_card        por cartão vermelho (valor negativo)
+    + points_man_of_match    por craque da partida
+    + points_monthly_payment por mensalidade paga
+    + trophy.points * qty    por troféu (se hasPoints = true)
+
+  Nota: se ranking_effective_date estiver configurada, partidas anteriores
+  à data usam pontuação hard-coded padrão:
+    presença=3, vitória=3, empate=1, gol=1, gol_contra=-1,
+    amarelo=-1, 2º_amarelo=-3, vermelho=-2, craque=5, mensalidade=5
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "fullName": "João Silva",
+        "nickname": "Joãozinho",
+        "category": "novos",
+        "jerseyNumber": 10,
+        "profilePhoto": "https://...",
+        "points": 87,
+        "matchesPlayed": 18,
+        "goals": 6,
+        "rank": 1
+      },
+      {
+        ...
+        "points": 87,
+        "rank": 1           (mesmo rank = empate)
+      },
+      {
+        ...
+        "points": 72,
+        "rank": 2
+      }
+    ]
+
+================================================================================
+                               QUIZZES ROUTES
+================================================================================
+
+GET /quizzes                                                            [AUTH]
+  Lista todos os quizzes ordenados por data de criação decrescente.
+
+  Response 200:
+    [
+      {
+        "id": "uuid",
+        "question": "Quantos gols marcamos em 2025?",
+        "options": ["10", "20", "30", "40"],
+        "correctAnswer": "30",
+        "isActive": false,
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+
+--------------------------------------------------------------------------------
+
+GET /quizzes/active                                                  [PUBLICA]
+  Retorna o quiz ativo no momento.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "question": "Qual foi o placar?",
+      "options": ["3x1", "2x0", "1x1", "0x0"],
+      "correctAnswer": "3x1",
+      "isActive": true,
+      "createdAt": "...",
+      "updatedAt": "..."
+    }
+
+  Response 404:
+    { "error": "Nenhum quiz ativo no momento" }
+
+--------------------------------------------------------------------------------
+
+POST /quizzes                                                     [AUTH][ADMIN]
+  Cria um quiz. Se isActive: true, desativa todos os outros automaticamente.
+
+  Body:
+    {
+      "question": "Qual foi o placar?",       (obrigatório)
+      "options": ["3x1", "2x0", "1x1"],       (obrigatório) array de strings
+      "correctAnswer": "3x1",                 (obrigatório)
+      "isActive": false                        (opcional) default: false
+    }
+
+  Response 201:
+    { ...quiz object }
+
+--------------------------------------------------------------------------------
+
+PUT /quizzes/:id                                                  [AUTH][ADMIN]
+  Edita um quiz. Todos os campos opcionais.
+  Se isActive: true, desativa todos os outros automaticamente.
+
+  Body (todos opcionais):
+    {
+      "question": "Nova pergunta?",
+      "options": ["Sim", "Não"],
+      "correctAnswer": "Sim",
+      "isActive": true
+    }
+
+  Response 200:
+    { ...quiz object }
+
+--------------------------------------------------------------------------------
+
+DELETE /quizzes/:id                                               [AUTH][ADMIN]
+  Remove um quiz.
+
+  Response 200:
+    { "message": "Quiz removido com sucesso" }
+
+--------------------------------------------------------------------------------
+
+PATCH /quizzes/:id/activate                                       [AUTH][ADMIN]
+  Ativa um quiz e desativa TODOS os outros automaticamente.
+  Apenas 1 quiz pode estar ativo por vez.
+
+  Response 200:
+    {
+      "id": "uuid",
+      "isActive": true,
+      ...
+    }
+
+================================================================================
+                               SETTINGS ROUTE
+================================================================================
+
+GET /settings                                                           [AUTH]
+  Retorna as configurações globais (cria com valores padrão se não existir).
+
+  Response 200:
+    {
+      "id": 1,
+      "monthlyFeeAmount": "30.00",
+      "cardYellow": "2.00",
+      "cardSecondYellow": "5.00",
+      "cardRed": "10.00",
+      "pointsPresence": 3,
+      "pointsWin": 3,
+      "pointsDraw": 1,
+      "pointsGoal": 1,
+      "pointsOwnGoal": -1,
+      "pointsYellowCard": -1,
+      "pointsSecondYellow": -3,
+      "pointsRedCard": -2,
+      "pointsManOfMatch": 5,
+      "pointsMonthlyPayment": 5,
+      "rankingEffectiveDate": null
+    }
+
+--------------------------------------------------------------------------------
+
+PUT /settings                                                     [AUTH][ADMIN]
+  Atualiza as configurações globais. Todos os campos são opcionais.
+
+  EFEITO COLATERAL: alterar monthlyFeeAmount atualiza automaticamente
+  o amount de TODAS as mensalidades não pagas do mês atual em diante.
+
+  Body (todos opcionais):
+    {
+      "monthlyFeeAmount": 35.00,
+      "cardYellow": 3.00,
+      "cardSecondYellow": 6.00,
+      "cardRed": 15.00,
+      "pointsPresence": 3,
+      "pointsWin": 3,
+      "pointsDraw": 1,
+      "pointsGoal": 2,
+      "pointsOwnGoal": -2,
+      "pointsYellowCard": -1,
+      "pointsSecondYellow": -3,
+      "pointsRedCard": -3,
+      "pointsManOfMatch": 5,
+      "pointsMonthlyPayment": 5,
+      "rankingEffectiveDate": "2026-01-01T00:00:00.000Z"
+    }
+
+  Response 200:
+    { ...settings object atualizado }
+
+================================================================================
+                           HEALTH CHECK
+================================================================================
+
+GET /health                                                          [PUBLICA]
+  Verifica se a API está no ar.
+
+  Response 200:
+    { "status": "ok" }
+
+================================================================================
+                           CREDENCIAIS PADRÃO (SEED)
+================================================================================
+
+  Administrador:
+    CPF:    12345678909
+    Senha:  admin123
+
+================================================================================
+                           REGRAS DE NEGÓCIO RESUMIDAS
+================================================================================
+
+  PLAYERS
+    - CPF único e válido (dígitos verificadores brasileiros)
+    - Número de camisa único por categoria ("novos" ou "veteranos")
+    - Senha padrão "123456" com mustChangePassword: true ao criar
+    - Mensalidades geradas do mês atual até dezembro ao criar
+
+  PARTIDAS
+    - Mínimo 8 jogadores por time no lineup
+    - Craque da partida obrigatório e deve estar no lineup
+    - Cores dos times devem ser diferentes
+    - Jogadores suspensos não podem participar
+    - result derivado automaticamente de goalsFor/goalsAgainst
+    - Multas de cartão criadas automaticamente (status "pending")
+    - segundo_amarelo substitui, não soma, o amarelo para pontuação
+
+  FINANCEIRO
+    - monthly_fee gerada apenas via PATCH /monthly-payments/:id/pay
+    - Ao pagar mensalidade: financial_transaction criada automaticamente
+    - Ao reverter pagamento: financial_transaction removida automaticamente
+
+  TROFÉUS
+    - Pontos = trophy.points × quantity (somente se hasPoints: true)
+    - Quantity 0 na rota PUT /player-trophies remove o troféu do jogador
+    - Único (playerId, trophyId) por linha
+
+  RANKING
+    - Dense ranking: empate de pontos = mesma posição
+    - ranking_effective_date: partidas anteriores usam pontuação padrão hard-coded
+    - Suspensos excluídos do ranking
+
+  QUIZZES
+    - Apenas 1 quiz ativo por vez
+    - Histórico de respostas por dispositivo (responsabilidade do front-end)
+
+================================================================================

@@ -1,0 +1,60 @@
+require('dotenv').config();
+const { PrismaClient } = require('@prisma/client');
+const { PrismaPg } = require('@prisma/adapter-pg');
+const { Pool } = require('pg');
+const bcrypt = require('bcrypt');
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
+
+async function main() {
+  // Create default settings
+  await prisma.settings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      monthlyFeeAmount: 30.0,
+      cardYellow: 2.0,
+      cardSecondYellow: 5.0,
+      cardRed: 10.0,
+      pointsPresence: 3,
+      pointsWin: 3,
+      pointsDraw: 1,
+      pointsGoal: 1,
+      pointsOwnGoal: -1,
+      pointsYellowCard: -1,
+      pointsSecondYellow: -3,
+      pointsRedCard: -2,
+      pointsManOfMatch: 5,
+      pointsMonthlyPayment: 5,
+    },
+  });
+
+  // Create admin player
+  const adminCpf = '12345678909'; // Valid CPF for testing
+  const hash = await bcrypt.hash('admin123', 10);
+
+  await prisma.player.upsert({
+    where: { cpf: adminCpf },
+    update: {},
+    create: {
+      cpf: adminCpf,
+      fullName: 'Administrador',
+      nickname: 'Admin',
+      birthDate: new Date('1990-01-01'),
+      category: 'veteranos',
+      jerseyNumber: 99,
+      passwordHash: hash,
+      mustChangePassword: false,
+      isAdmin: true,
+    },
+  });
+
+  console.log('Seed completed');
+}
+
+main()
+  .catch(console.error)
+  .finally(() => prisma.$disconnect());

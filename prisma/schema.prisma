@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Category {
+  novos
+  veteranos
+}
+
+enum MatchResult {
+  win
+  draw
+  loss
+}
+
+enum Team {
+  team1
+  team2
+}
+
+enum MatchRole {
+  starter
+  substitute
+}
+
+enum TransactionType {
+  income
+  expense
+}
+
+enum TransactionCategory {
+  monthly_fee
+  sponsorship
+  raffle
+  simple
+  materials
+  referee
+  other
+}
+
+enum TransactionStatus {
+  pending
+  finished
+}
+
+enum SuspensionReason {
+  permanente
+  saida_sem_debitos
+  saida_com_debitos
+  machucado
+}
+
+model Player {
+  id                  String   @id @default(uuid())
+  cpf                 String   @unique @db.VarChar(11)
+  fullName            String   @map("full_name")
+  nickname            String?  @db.VarChar(30)
+  birthDate           DateTime @map("birth_date") @db.Date
+  category            Category
+  jerseyNumber        Int      @map("jersey_number")
+  position            String?
+  phoneNumber         String?  @map("phone_number") @db.VarChar(11)
+  profilePhoto        String?  @map("profile_photo") @db.Text
+  passwordHash        String   @map("password_hash")
+  mustChangePassword  Boolean  @default(true) @map("must_change_password")
+  isAdmin             Boolean  @default(false) @map("is_admin")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  monthlyPayments     MonthlyPayment[]
+  suspensions         Suspension[]
+  playerTrophies      PlayerTrophy[]
+  matchPlayers        MatchPlayer[]
+  manOfTheMatchIn     Match[]              @relation("ManOfTheMatch")
+  financialTransactions FinancialTransaction[]
+
+  @@unique([jerseyNumber, category])
+  @@map("players")
+}
+
+model Match {
+  id                String      @id @default(uuid())
+  date              DateTime
+  category          Category
+  goalsFor          Int         @default(0) @map("goals_for")
+  goalsAgainst      Int         @default(0) @map("goals_against")
+  result            MatchResult
+  team1Color        String      @map("team1_color") @db.VarChar(7)
+  team2Color        String      @map("team2_color") @db.VarChar(7)
+  manOfTheMatchId   String      @map("man_of_the_match_id")
+  manOfTheMatch     Player      @relation("ManOfTheMatch", fields: [manOfTheMatchId], references: [id])
+  observations      String?     @db.Text
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  matchPlayers      MatchPlayer[]
+
+  @@map("matches")
+}
+
+model MatchPlayer {
+  id               String    @id @default(uuid())
+  matchId          String    @map("match_id")
+  match            Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId         String    @map("player_id")
+  player           Player    @relation(fields: [playerId], references: [id])
+  team             Team
+  role             MatchRole
+  goals            Int       @default(0)
+  ownGoals         Int       @default(0) @map("own_goals")
+  yellowCard       Boolean   @default(false) @map("yellow_card")
+  secondYellowCard Boolean   @default(false) @map("second_yellow_card")
+  redCard          Boolean   @default(false) @map("red_card")
+
+  @@unique([matchId, playerId])
+  @@map("match_players")
+}
+
+model FinancialTransaction {
+  id          String              @id @default(uuid())
+  type        TransactionType
+  category    TransactionCategory
+  amount      Decimal             @db.Decimal(10, 2)
+  description String?             @db.Text
+  playerId    String?             @map("player_id")
+  player      Player?             @relation(fields: [playerId], references: [id])
+  date        DateTime
+  status      TransactionStatus   @default(pending)
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  monthlyPayment MonthlyPayment?
+
+  @@map("financial_transactions")
+}
+
+model MonthlyPayment {
+  id                      String                @id @default(uuid())
+  playerId                String                @map("player_id")
+  player                  Player                @relation(fields: [playerId], references: [id])
+  month                   Int                   @db.SmallInt
+  year                    Int                   @db.SmallInt
+  amount                  Decimal               @db.Decimal(10, 2)
+  paid                    Boolean               @default(false)
+  paidAt                  DateTime?             @map("paid_at")
+  financialTransactionId  String?               @unique @map("financial_transaction_id")
+  financialTransaction    FinancialTransaction? @relation(fields: [financialTransactionId], references: [id])
+  createdAt               DateTime              @default(now()) @map("created_at")
+  updatedAt               DateTime              @updatedAt @map("updated_at")
+
+  @@unique([playerId, month, year])
+  @@map("monthly_payments")
+}
+
+model Suspension {
+  id         String           @id @default(uuid())
+  playerId   String           @unique @map("player_id")
+  player     Player           @relation(fields: [playerId], references: [id])
+  reason     SuspensionReason
+  debtAmount Decimal?         @map("debt_amount") @db.Decimal(10, 2)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@map("suspensions")
+}
+
+model Trophy {
+  id        String   @id @default(uuid())
+  name      String
+  imageUrl  String?  @map("image_url") @db.Text
+  hasPoints Boolean  @default(false) @map("has_points")
+  points    Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  playerTrophies PlayerTrophy[]
+
+  @@map("trophies")
+}
+
+model PlayerTrophy {
+  id        String   @id @default(uuid())
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id])
+  trophyId  String   @map("trophy_id")
+  trophy    Trophy   @relation(fields: [trophyId], references: [id])
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([playerId, trophyId])
+  @@map("player_trophies")
+}
+
+model Quiz {
+  id            String   @id @default(uuid())
+  question      String   @db.Text
+  options       Json
+  correctAnswer String   @map("correct_answer")
+  isActive      Boolean  @default(false) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("quizzes")
+}
+
+model Settings {
+  id                    Int      @id @default(1)
+  monthlyFeeAmount      Decimal  @default(30.00) @map("monthly_fee_amount") @db.Decimal(10, 2)
+  cardYellow            Decimal  @default(2.00) @map("card_yellow") @db.Decimal(10, 2)
+  cardSecondYellow      Decimal  @default(5.00) @map("card_second_yellow") @db.Decimal(10, 2)
+  cardRed               Decimal  @default(10.00) @map("card_red") @db.Decimal(10, 2)
+  pointsPresence        Int      @default(3) @map("points_presence")
+  pointsWin             Int      @default(3) @map("points_win")
+  pointsDraw            Int      @default(1) @map("points_draw")
+  pointsGoal            Int      @default(1) @map("points_goal")
+  pointsOwnGoal         Int      @default(-1) @map("points_own_goal")
+  pointsYellowCard      Int      @default(-1) @map("points_yellow_card")
+  pointsSecondYellow    Int      @default(-3) @map("points_second_yellow")
+  pointsRedCard         Int      @default(-2) @map("points_red_card")
+  pointsManOfMatch      Int      @default(5) @map("points_man_of_match")
+  pointsMonthlyPayment  Int      @default(5) @map("points_monthly_payment")
+  rankingEffectiveDate  DateTime? @map("ranking_effective_date")
+
+  @@map("settings")
+}
