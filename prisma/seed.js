@@ -33,19 +33,21 @@ async function main() {
   });
 
   // Create admin player
-  const adminCpf = '12345678909'; // Valid CPF for testing
-  const hash = await bcrypt.hash('admin123', 10);
+  const adminCpf = '09069266610';
+  const hash = await bcrypt.hash('123456', 10);
 
   await prisma.player.upsert({
     where: { cpf: adminCpf },
     update: {},
     create: {
       cpf: adminCpf,
-      fullName: 'Administrador',
-      nickname: 'Admin',
-      birthDate: new Date('1990-01-01'),
+      fullName: 'Nival Martins',
+      nickname: null,
+      birthDate: new Date('1991-01-01'),
       category: 'veteranos',
-      jerseyNumber: 99,
+      jerseyNumber: 999,
+      position: 'Zagueiro',
+      phoneNumber: '35988181487',
       passwordHash: hash,
       mustChangePassword: false,
       isAdmin: true,
