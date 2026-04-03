@@ -20,4 +20,8 @@ function verifyOTP(key, code) {
   return true;
 }
 
-module.exports = { generateOTP, verifyOTP };
+function clearOTP(key) {
+  otpStore.delete(key);
+}
+
+module.exports = { generateOTP, verifyOTP, clearOTP };

@@ -2,9 +2,11 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
+const { sendOTPCodeSMS } = require('../lib/sms');
 const { authMiddleware } = require('../middlewares/auth');
 const { validateCPF } = require('../utils/cpf');
-const { generateOTP, verifyOTP } = require('../utils/otp');
+const { generateOTP, verifyOTP, clearOTP } = require('../utils/otp');
+const { cleanPhoneNumber } = require('../utils/phone');
 
 const router = express.Router();
 
@@ -18,12 +20,12 @@ router.post('/login', async (req, res, next) => {
 
     const player = await prisma.player.findUnique({ where: { cpf } });
     if (!player) {
-      return res.status(401).json({ error: 'Credenciais inválidas' });
+      return res.status(401).json({ error: 'CPF não encontrado' });
     }
 
     const valid = await bcrypt.compare(password, player.passwordHash);
     if (!valid) {
-      return res.status(401).json({ error: 'Credenciais inválidas' });
+      return res.status(401).json({ error: 'Senha incorreta' });
     }
 
     const token = jwt.sign(
@@ -85,21 +87,31 @@ router.post('/change-password', authMiddleware, async (req, res, next) => {
 router.post('/recover-password/verify-identity', async (req, res, next) => {
   try {
     const { cpf, phoneNumber } = req.body;
-    if (!cpf || !phoneNumber) {
+    const cleanCpf = cpf ? cpf.replace(/\D/g, '') : cpf;
+    const cleanPhone = cleanPhoneNumber(phoneNumber);
+
+    if (!cleanCpf || !cleanPhone) {
       return res.status(400).json({ error: 'CPF e telefone são obrigatórios' });
     }
-    if (!validateCPF(cpf)) {
+    if (!validateCPF(cleanCpf)) {
       return res.status(400).json({ error: 'CPF inválido' });
     }
 
-    const player = await prisma.player.findUnique({ where: { cpf } });
-    if (!player || player.phoneNumber !== phoneNumber) {
+    const player = await prisma.player.findUnique({ where: { cpf: cleanCpf } });
+    if (!player || cleanPhoneNumber(player.phoneNumber) !== cleanPhone) {
       return res.status(404).json({ error: 'Jogador não encontrado com esses dados' });
     }
 
-    const code = generateOTP(cpf);
-    // In production, send code via SMS/email. For now, log it.
-    console.log(`[OTP] Code for CPF ${cpf}: ${code}`);
+    const code = generateOTP(cleanCpf);
+
+    try {
+      await sendOTPCodeSMS({ phoneNumber: cleanPhone, code });
+    } catch (err) {
+      clearOTP(cleanCpf);
+      err.status = 500;
+      err.message = 'Falha ao enviar o código de recuperação por SMS';
+      throw err;
+    }
 
     res.json({ message: 'Código enviado. Verifique seu telefone.' });
   } catch (err) {
@@ -111,16 +123,18 @@ router.post('/recover-password/verify-identity', async (req, res, next) => {
 router.post('/recover-password/verify-code', async (req, res, next) => {
   try {
     const { cpf, code } = req.body;
-    if (!cpf || !code) {
+    const cleanCpf = cpf ? cpf.replace(/\D/g, '') : cpf;
+
+    if (!cleanCpf || !code) {
       return res.status(400).json({ error: 'CPF e código são obrigatórios' });
     }
 
-    if (!verifyOTP(cpf, code)) {
+    if (!verifyOTP(cleanCpf, code)) {
       return res.status(400).json({ error: 'Código inválido ou expirado' });
     }
 
     // Generate a short-lived reset token
-    const resetToken = jwt.sign({ cpf, purpose: 'reset' }, process.env.JWT_SECRET, {
+    const resetToken = jwt.sign({ cpf: cleanCpf, purpose: 'reset' }, process.env.JWT_SECRET, {
       expiresIn: '10m',
     });
 

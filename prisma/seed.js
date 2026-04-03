@@ -38,7 +38,10 @@ async function main() {
 
   await prisma.player.upsert({
     where: { cpf: adminCpf },
-    update: {},
+    update: {
+      mustChangePassword: true,
+      isAdmin: true,
+    },
     create: {
       cpf: adminCpf,
       fullName: 'Nival Martins',
@@ -49,7 +52,7 @@ async function main() {
       position: 'Zagueiro',
       phoneNumber: '35988181487',
       passwordHash: hash,
-      mustChangePassword: false,
+      mustChangePassword: true,
       isAdmin: true,
     },
   });

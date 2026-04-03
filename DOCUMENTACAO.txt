@@ -95,8 +95,9 @@ POST /auth/change-password                                              [AUTH]
 POST /auth/recover-password/verify-identity                          [PUBLICA]
   Passo 1 da recuperação de senha.
   Verifica CPF + telefone e gera um código OTP (6 dígitos).
-  Em produção: enviado via SMS/email.
-  Em desenvolvimento: impresso no log do servidor.
+  Envia o código por SMS.
+  Com SMS_PROVIDER="test": impresso no log do servidor.
+  Com SMS_PROVIDER="twilio": enviado pelo Twilio.
 
   Body:
     {
@@ -268,7 +269,7 @@ POST /players                                                     [AUTH][ADMIN]
       "nickname": "Joãozinho",      (opcional)
       "position": "Atacante",       (opcional)
       "phoneNumber": "11999999999", (opcional)
-      "profilePhoto": "https://...", (opcional) URL ou base64
+      "profilePhoto": "data:image/png;base64,iVBORw0KGgo...", (opcional) base64 data URL
       "isAdmin": false              (opcional) default: false
     }
 
@@ -295,7 +296,7 @@ PUT /players/:id                                                  [AUTH][ADMIN]
       "jerseyNumber": 11,
       "position": "Goleiro",
       "phoneNumber": "11988888888",
-      "profilePhoto": "https://...",
+      "profilePhoto": "data:image/png;base64,iVBORw0KGgo...",
       "isAdmin": true
     }
 

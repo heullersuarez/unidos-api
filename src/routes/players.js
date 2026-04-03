@@ -3,8 +3,34 @@ const bcrypt = require('bcrypt');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
 const { validateCPF } = require('../utils/cpf');
+const {
+  saveProfilePhotoFromBase64,
+  deleteLocalProfilePhoto,
+  isLocalProfilePhotoPath,
+} = require('../utils/profilePhoto');
 
 const router = express.Router();
+
+function normalizeProfilePhotoInput(value) {
+  if (value === undefined) return { hasValue: false };
+
+  if (value === null) {
+    return { hasValue: true, shouldClear: true, value: null };
+  }
+
+  if (typeof value !== 'string') {
+    const err = new Error('profilePhoto inválida');
+    err.status = 400;
+    throw err;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'null') {
+    return { hasValue: true, shouldClear: true, value: null };
+  }
+
+  return { hasValue: true, shouldClear: false, value: trimmed };
+}
 
 // GET /players
 router.get('/', authMiddleware, async (req, res, next) => {
@@ -130,8 +156,10 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
       cpf, fullName, nickname, birthDate, category, jerseyNumber,
-      position, phoneNumber, profilePhoto, isAdmin,
+      position, phoneNumber, profilePhoto, profile_photo: profilePhotoSnakeCase, isAdmin,
     } = req.body;
+
+    const profilePhotoInput = profilePhoto !== undefined ? profilePhoto : profilePhotoSnakeCase;
 
     const cleanCpf = cpf ? cpf.replace(/\D/g, '') : cpf;
     const cleanPhone = phoneNumber ? phoneNumber.replace(/\D/g, '') : null;
@@ -143,25 +171,39 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       return res.status(400).json({ error: 'CPF inválido' });
     }
 
+    let storedProfilePhoto = null;
+    const normalizedProfilePhoto = normalizeProfilePhotoInput(profilePhotoInput);
+    if (normalizedProfilePhoto.hasValue && !normalizedProfilePhoto.shouldClear) {
+      storedProfilePhoto = await saveProfilePhotoFromBase64(normalizedProfilePhoto.value);
+    }
+
     const defaultPassword = '123456';
     const hash = await bcrypt.hash(defaultPassword, parseInt(process.env.BCRYPT_ROUNDS) || 10);
 
-    const player = await prisma.player.create({
-      data: {
-        cpf: cleanCpf,
-        fullName,
-        nickname: nickname || null,
-        birthDate: new Date(birthDate),
-        category,
-        jerseyNumber: parseInt(jerseyNumber),
-        position: position || null,
-        phoneNumber: cleanPhone || null,
-        profilePhoto: profilePhoto || null,
-        passwordHash: hash,
-        mustChangePassword: true,
-        isAdmin: isAdmin || false,
-      },
-    });
+    let player;
+    try {
+      player = await prisma.player.create({
+        data: {
+          cpf: cleanCpf,
+          fullName,
+          nickname: nickname || null,
+          birthDate: new Date(birthDate),
+          category,
+          jerseyNumber: parseInt(jerseyNumber),
+          position: position || null,
+          phoneNumber: cleanPhone || null,
+          profilePhoto: storedProfilePhoto,
+          passwordHash: hash,
+          mustChangePassword: true,
+          isAdmin: isAdmin || false,
+        },
+      });
+    } catch (err) {
+      if (storedProfilePhoto) {
+        await deleteLocalProfilePhoto(storedProfilePhoto);
+      }
+      throw err;
+    }
 
     // Generate monthly payments from current month to December
     const settings = await prisma.settings.findFirst();
@@ -197,14 +239,25 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
       cpf, fullName, nickname, birthDate, category, jerseyNumber,
-      position, phoneNumber, profilePhoto, isAdmin,
+      position, phoneNumber, profilePhoto, profile_photo: profilePhotoSnakeCase, isAdmin,
     } = req.body;
+
+    const profilePhotoInput = profilePhoto !== undefined ? profilePhoto : profilePhotoSnakeCase;
 
     const cleanCpf = cpf ? cpf.replace(/\D/g, '') : undefined;
     const cleanPhone = phoneNumber !== undefined ? (phoneNumber ? phoneNumber.replace(/\D/g, '') : null) : undefined;
 
     if (cleanCpf && !validateCPF(cleanCpf)) {
       return res.status(400).json({ error: 'CPF inválido' });
+    }
+
+    const existingPlayer = await prisma.player.findUnique({
+      where: { id: req.params.id },
+      select: { profilePhoto: true },
+    });
+
+    if (!existingPlayer) {
+      return res.status(404).json({ error: 'Jogador não encontrado' });
     }
 
     const data = {};
@@ -216,13 +269,41 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (jerseyNumber !== undefined) data.jerseyNumber = parseInt(jerseyNumber);
     if (position !== undefined) data.position = position;
     if (cleanPhone !== undefined) data.phoneNumber = cleanPhone;
-    if (profilePhoto !== undefined) data.profilePhoto = profilePhoto;
+    let newLocalProfilePhoto = null;
+    const normalizedProfilePhoto = normalizeProfilePhotoInput(profilePhotoInput);
+    if (normalizedProfilePhoto.hasValue) {
+      if (normalizedProfilePhoto.shouldClear) {
+        data.profilePhoto = null;
+      } else if (isLocalProfilePhotoPath(normalizedProfilePhoto.value)) {
+        data.profilePhoto = normalizedProfilePhoto.value;
+      } else {
+        newLocalProfilePhoto = await saveProfilePhotoFromBase64(normalizedProfilePhoto.value);
+        data.profilePhoto = newLocalProfilePhoto;
+      }
+    }
     if (isAdmin !== undefined) data.isAdmin = isAdmin;
 
-    const player = await prisma.player.update({
-      where: { id: req.params.id },
-      data,
-    });
+    let player;
+    try {
+      player = await prisma.player.update({
+        where: { id: req.params.id },
+        data,
+      });
+    } catch (err) {
+      if (newLocalProfilePhoto) {
+        await deleteLocalProfilePhoto(newLocalProfilePhoto);
+      }
+      throw err;
+    }
+
+    const oldProfilePhoto = existingPlayer.profilePhoto;
+    const shouldDeleteOld =
+      isLocalProfilePhotoPath(oldProfilePhoto)
+      && oldProfilePhoto !== player.profilePhoto;
+
+    if (shouldDeleteOld) {
+      await deleteLocalProfilePhoto(oldProfilePhoto);
+    }
 
     const { passwordHash, ...result } = player;
     res.json(result);
