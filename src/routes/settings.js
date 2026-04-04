@@ -24,7 +24,7 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       monthlyFeeAmount, cardYellow, cardSecondYellow, cardRed,
       pointsPresence, pointsWin, pointsDraw, pointsGoal,
       pointsOwnGoal, pointsYellowCard, pointsSecondYellow,
-      pointsRedCard, pointsManOfMatch, pointsMonthlyPayment,
+      pointsRedCard, pointsManOfMatch, pointsMonthlyPayment, pointsQuiz,
       rankingEffectiveDate,
     } = req.body;
 
@@ -43,6 +43,7 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (pointsRedCard !== undefined) data.pointsRedCard = parseInt(pointsRedCard);
     if (pointsManOfMatch !== undefined) data.pointsManOfMatch = parseInt(pointsManOfMatch);
     if (pointsMonthlyPayment !== undefined) data.pointsMonthlyPayment = parseInt(pointsMonthlyPayment);
+    if (pointsQuiz !== undefined) data.pointsQuiz = parseInt(pointsQuiz);
     if (rankingEffectiveDate !== undefined) data.rankingEffectiveDate = rankingEffectiveDate ? new Date(rankingEffectiveDate) : null;
 
     // Upsert settings (id=1)

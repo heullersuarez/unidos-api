@@ -1,0 +1,2 @@
+-- This migration file was missing; kept as a no-op to preserve migration history.
+-- The actual schema change for quiz points is applied in 20260404180000_add_points_quiz_setting.

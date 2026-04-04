@@ -77,6 +77,7 @@ model Player {
   matchPlayers        MatchPlayer[]
   manOfTheMatchIn     Match[]              @relation("ManOfTheMatch")
   financialTransactions FinancialTransaction[]
+  quizAnswers          QuizAnswer[]
 
   @@unique([jerseyNumber, category])
   @@map("players")
@@ -202,10 +203,32 @@ model Quiz {
   options       Json
   correctAnswer String   @map("correct_answer")
   isActive      Boolean  @default(false) @map("is_active")
+  hasBeenActivated Boolean @default(false) @map("has_been_activated")
+  isDeleted     Boolean  @default(false) @map("is_deleted")
+  deletedAt     DateTime? @map("deleted_at")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  answers       QuizAnswer[]
+
   @@map("quizzes")
+}
+
+model QuizAnswer {
+  id             String   @id @default(uuid())
+  quizId         String   @map("quiz_id")
+  quiz           Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  playerId       String   @map("player_id")
+  player         Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  selectedAnswer String   @map("selected_answer") @db.Text
+  isCorrect      Boolean  @map("is_correct")
+  isInvalidated  Boolean  @default(false) @map("is_invalidated")
+  invalidatedAt  DateTime? @map("invalidated_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([quizId, playerId])
+  @@map("quiz_answers")
 }
 
 model Settings {
@@ -224,6 +247,7 @@ model Settings {
   pointsRedCard         Int      @default(-2) @map("points_red_card")
   pointsManOfMatch      Int      @default(5) @map("points_man_of_match")
   pointsMonthlyPayment  Int      @default(5) @map("points_monthly_payment")
+  pointsQuiz            Int      @default(0) @map("points_quiz")
   rankingEffectiveDate  DateTime? @map("ranking_effective_date")
 
   @@map("settings")

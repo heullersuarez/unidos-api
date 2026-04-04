@@ -16,6 +16,7 @@ const DEFAULT_POINTS = {
   pointsRedCard: -2,
   pointsManOfMatch: 5,
   pointsMonthlyPayment: 5,
+  pointsQuiz: 0,
 };
 
 // GET /ranking
@@ -61,11 +62,22 @@ router.get('/', authMiddleware, async (req, res, next) => {
       include: { trophy: true },
     });
 
+    const correctQuizAnswers = await prisma.quizAnswer.findMany({
+      where: {
+        playerId: { in: playerIds },
+        isCorrect: true,
+        isInvalidated: false,
+        quiz: { isDeleted: false },
+      },
+      select: { playerId: true },
+    });
+
     // Build ranking
     const ranking = players.map((player) => {
       const pMatchPlayers = matchPlayers.filter((mp) => mp.playerId === player.id);
       const pPayments = monthlyPayments.filter((mp) => mp.playerId === player.id);
       const pTrophies = playerTrophies.filter((pt) => pt.playerId === player.id);
+      const pCorrectQuizAnswers = correctQuizAnswers.filter((qa) => qa.playerId === player.id);
 
       let totalPoints = 0;
 
@@ -108,6 +120,10 @@ router.get('/', authMiddleware, async (req, res, next) => {
       // Monthly payments points
       const paymentPts = settings ? settings.pointsMonthlyPayment : DEFAULT_POINTS.pointsMonthlyPayment;
       totalPoints += pPayments.length * paymentPts;
+
+      // Quiz points (only valid correct answers)
+      const quizPts = settings ? settings.pointsQuiz : DEFAULT_POINTS.pointsQuiz;
+      totalPoints += pCorrectQuizAnswers.length * quizPts;
 
       // Trophy points
       for (const pt of pTrophies) {
