@@ -21,6 +21,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
       where,
       include: {
         manOfTheMatch: { select: { id: true, fullName: true, nickname: true } },
+        matchPlayers: true,
       },
       orderBy: { date: 'desc' },
     });

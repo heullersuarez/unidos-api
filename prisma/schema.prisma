@@ -67,9 +67,9 @@ model Player {
   profilePhoto        String?  @map("profile_photo") @db.Text
   passwordHash        String   @map("password_hash")
   mustChangePassword  Boolean  @default(true) @map("must_change_password")
-  isAdmin             Boolean  @default(false) @map("is_admin")
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  isAdmin             Boolean   @default(false) @map("is_admin")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   monthlyPayments     MonthlyPayment[]
   suspensions         Suspension[]
