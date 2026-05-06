@@ -4,6 +4,80 @@ const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
 
 const router = express.Router();
 
+function buildCardFineTransactions(lineupPlayers, settings, matchId, matchDate) {
+  const transactions = [];
+
+  for (const mp of lineupPlayers) {
+    if (mp.secondYellowCard) {
+      transactions.push({
+        type: 'income',
+        category: 'other',
+        amount: settings ? settings.cardSecondYellow : 5.0,
+        description: `Multa segundo amarelo - partida ${matchId}`,
+        playerId: mp.playerId,
+        date: matchDate,
+        status: 'pending',
+      });
+    } else if (mp.yellowCard) {
+      transactions.push({
+        type: 'income',
+        category: 'other',
+        amount: settings ? settings.cardYellow : 2.0,
+        description: `Multa cartão amarelo - partida ${matchId}`,
+        playerId: mp.playerId,
+        date: matchDate,
+        status: 'pending',
+      });
+    }
+
+    if (mp.redCard) {
+      transactions.push({
+        type: 'income',
+        category: 'other',
+        amount: settings ? settings.cardRed : 10.0,
+        description: `Multa cartão vermelho - partida ${matchId}`,
+        playerId: mp.playerId,
+        date: matchDate,
+        status: 'pending',
+      });
+    }
+  }
+
+  return transactions;
+}
+
+async function syncPendingCardFines(matchId) {
+  const [settings, matchWithPlayers] = await Promise.all([
+    prisma.settings.findFirst(),
+    prisma.match.findUnique({
+      where: { id: matchId },
+      include: { matchPlayers: true },
+    }),
+  ]);
+
+  if (!matchWithPlayers) return;
+
+  // Replace only pending card fines linked to this match, preserving settled history.
+  await prisma.financialTransaction.deleteMany({
+    where: {
+      status: 'pending',
+      category: 'other',
+      description: { contains: `partida ${matchId}` },
+    },
+  });
+
+  const fines = buildCardFineTransactions(
+    matchWithPlayers.matchPlayers,
+    settings,
+    matchId,
+    matchWithPlayers.date,
+  );
+
+  if (fines.length > 0) {
+    await prisma.financialTransaction.createMany({ data: fines });
+  }
+}
+
 // GET /matches
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
@@ -147,46 +221,8 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       },
     });
 
-    // Create card fine transactions
-    const settings = await prisma.settings.findFirst();
-    for (const mp of lineupPlayers) {
-      const fines = [];
-      if (mp.secondYellowCard) {
-        fines.push({
-          type: 'income',
-          category: 'other',
-          amount: settings ? settings.cardSecondYellow : 5.0,
-          description: `Multa segundo amarelo - partida ${match.id}`,
-          playerId: mp.playerId,
-          date: new Date(date),
-          status: 'pending',
-        });
-      } else if (mp.yellowCard) {
-        fines.push({
-          type: 'income',
-          category: 'other',
-          amount: settings ? settings.cardYellow : 2.0,
-          description: `Multa cartão amarelo - partida ${match.id}`,
-          playerId: mp.playerId,
-          date: new Date(date),
-          status: 'pending',
-        });
-      }
-      if (mp.redCard) {
-        fines.push({
-          type: 'income',
-          category: 'other',
-          amount: settings ? settings.cardRed : 10.0,
-          description: `Multa cartão vermelho - partida ${match.id}`,
-          playerId: mp.playerId,
-          date: new Date(date),
-          status: 'pending',
-        });
-      }
-      if (fines.length > 0) {
-        await prisma.financialTransaction.createMany({ data: fines });
-      }
-    }
+    // Create pending income entries for card fines using current settings values.
+    await syncPendingCardFines(match.id);
 
     res.status(201).json({ ...match, warnings });
   } catch (err) {
@@ -257,6 +293,8 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
         manOfTheMatch: { select: { id: true, fullName: true, nickname: true } },
       },
     });
+
+    await syncPendingCardFines(req.params.id);
 
     res.json(match);
   } catch (err) {

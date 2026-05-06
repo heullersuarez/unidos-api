@@ -23,6 +23,11 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'CPF não encontrado' });
     }
 
+    const playerSuspension = await prisma.suspension.findUnique({ where: { playerId: player.id } });
+    if (playerSuspension) {
+      return res.status(403).json({ error: 'Jogador desligado/afastado não pode acessar o sistema' });
+    }
+
     const valid = await bcrypt.compare(password, player.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: 'Senha incorreta' });

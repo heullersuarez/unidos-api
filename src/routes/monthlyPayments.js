@@ -63,6 +63,29 @@ router.get('/summary', authMiddleware, async (req, res, next) => {
   }
 });
 
+// POST /monthly-payments
+router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
+  try {
+    const { playerId, month, year, amount } = req.body;
+    if (!playerId || !month || !year || amount === undefined) {
+      return res.status(400).json({ error: 'playerId, month, year e amount são obrigatórios' });
+    }
+
+    const payment = await prisma.monthlyPayment.create({
+      data: {
+        playerId,
+        month: parseInt(month),
+        year: parseInt(year),
+        amount: parseFloat(amount),
+        paid: false,
+      },
+    });
+    res.status(201).json(payment);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PATCH /monthly-payments/:id/pay
 router.patch('/:id/pay', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
