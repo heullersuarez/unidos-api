@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
 const { sendOTPCodeSMS } = require('../lib/sms');
-const { authMiddleware } = require('../middlewares/auth');
+const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
 const { validateCPF } = require('../utils/cpf');
 const { generateOTP, verifyOTP, clearOTP } = require('../utils/otp');
 const { cleanPhoneNumber } = require('../utils/phone');
@@ -83,6 +83,37 @@ router.post('/change-password', authMiddleware, async (req, res, next) => {
     });
 
     res.json({ message: 'Senha alterada com sucesso' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /auth/admin/change-password
+router.post('/admin/change-password', authMiddleware, adminMiddleware, async (req, res, next) => {
+  try {
+    const { playerId, newPassword } = req.body;
+    if (!playerId || !newPassword) {
+      return res.status(400).json({ error: 'playerId e nova senha são obrigatórios' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Nova senha deve ter no mínimo 6 caracteres' });
+    }
+
+    const targetPlayer = await prisma.player.findUnique({ where: { id: playerId } });
+    if (!targetPlayer) {
+      return res.status(404).json({ error: 'Jogador não encontrado' });
+    }
+
+    const hash = await bcrypt.hash(newPassword, parseInt(process.env.BCRYPT_ROUNDS) || 10);
+    await prisma.player.update({
+      where: { id: playerId },
+      data: {
+        passwordHash: hash,
+        mustChangePassword: true,
+      },
+    });
+
+    res.json({ message: 'Senha do jogador alterada com sucesso' });
   } catch (err) {
     next(err);
   }

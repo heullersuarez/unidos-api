@@ -17,15 +17,15 @@ router.get('/', authMiddleware, async (req, res, next) => {
 // POST /trophies
 router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    const { name, imageUrl, hasPoints, points } = req.body;
+    const { name, imageUrl } = req.body;
     if (!name) return res.status(400).json({ error: 'Nome é obrigatório' });
 
     const trophy = await prisma.trophy.create({
       data: {
         name,
         imageUrl: imageUrl || null,
-        hasPoints: hasPoints || false,
-        points: points || 0,
+        hasPoints: false,
+        points: 0,
       },
     });
 
@@ -38,12 +38,13 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
 // PUT /trophies/:id
 router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    const { name, imageUrl, hasPoints, points } = req.body;
+    const { name, imageUrl } = req.body;
     const data = {};
     if (name !== undefined) data.name = name;
     if (imageUrl !== undefined) data.imageUrl = imageUrl;
-    if (hasPoints !== undefined) data.hasPoints = hasPoints;
-    if (points !== undefined) data.points = points;
+    // Trophy score is disabled in business rules.
+    data.hasPoints = false;
+    data.points = 0;
 
     const trophy = await prisma.trophy.update({
       where: { id: req.params.id },
@@ -64,7 +65,5 @@ router.delete('/:id', authMiddleware, adminMiddleware, async (req, res, next) =>
     next(err);
   }
 });
-
-module.exports = router;
 
 module.exports = router;
