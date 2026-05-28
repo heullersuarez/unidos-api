@@ -62,6 +62,12 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       await prisma.monthlyPayment.updateMany({
         where: {
           paid: false,
+          player: {
+            NOT: {
+              isAdmin: true,
+              adminType: 'principal',
+            },
+          },
           OR: [
             { year: { gt: currentYear } },
             { year: currentYear, month: { gte: currentMonth } },

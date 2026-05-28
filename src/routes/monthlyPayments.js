@@ -71,6 +71,19 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       return res.status(400).json({ error: 'playerId, month, year e amount são obrigatórios' });
     }
 
+    const player = await prisma.player.findUnique({
+      where: { id: playerId },
+      select: { id: true, isAdmin: true, adminType: true },
+    });
+
+    if (!player) {
+      return res.status(404).json({ error: 'Jogador não encontrado' });
+    }
+
+    if (player.isAdmin && player.adminType === 'principal') {
+      return res.status(400).json({ error: 'Administrador principal é isento de mensalidade.' });
+    }
+
     const payment = await prisma.monthlyPayment.create({
       data: {
         playerId,
@@ -95,6 +108,9 @@ router.patch('/:id/pay', authMiddleware, adminMiddleware, async (req, res, next)
     });
     if (!payment) return res.status(404).json({ error: 'Mensalidade não encontrada' });
     if (payment.paid) return res.status(400).json({ error: 'Mensalidade já está paga' });
+    if (payment.player.isAdmin && payment.player.adminType === 'principal') {
+      return res.status(400).json({ error: 'Administrador principal é isento de mensalidade.' });
+    }
 
     // Create financial transaction
     const transaction = await prisma.financialTransaction.create({

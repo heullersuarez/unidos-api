@@ -22,7 +22,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 // POST /suspensions
 router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    const { playerId, reason, debtAmount } = req.body;
+    const { playerId, reason, debtAmount, reasonDetails } = req.body;
     if (!playerId || !reason) {
       return res.status(400).json({ error: 'Campos obrigatórios: playerId, reason' });
     }
@@ -37,6 +37,7 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       data: {
         playerId,
         reason,
+        reasonDetails: typeof reasonDetails === 'string' && reasonDetails.trim() ? reasonDetails.trim() : null,
         debtAmount: debtAmount != null ? parseFloat(debtAmount) : null,
       },
       include: {
