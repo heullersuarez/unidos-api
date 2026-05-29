@@ -21,9 +21,9 @@ router.get('/', authMiddleware, async (req, res, next) => {
 router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
-      monthlyFeeAmount, cardYellow, cardSecondYellow, cardRed,
+      monthlyFeeAmount, cardYellow, cardRed,
       pointsPresence, pointsWin, pointsDraw, pointsGoal,
-      pointsOwnGoal, pointsYellowCard, pointsSecondYellow,
+      pointsOwnGoal, pointsYellowCard,
       pointsRedCard, pointsManOfMatch, pointsMonthlyPayment, pointsQuiz,
       rankingEffectiveDate,
     } = req.body;
@@ -31,7 +31,6 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     const data = {};
     if (monthlyFeeAmount !== undefined) data.monthlyFeeAmount = parseFloat(monthlyFeeAmount);
     if (cardYellow !== undefined) data.cardYellow = parseFloat(cardYellow);
-    if (cardSecondYellow !== undefined) data.cardSecondYellow = parseFloat(cardSecondYellow);
     if (cardRed !== undefined) data.cardRed = parseFloat(cardRed);
     if (pointsPresence !== undefined) data.pointsPresence = parseInt(pointsPresence);
     if (pointsWin !== undefined) data.pointsWin = parseInt(pointsWin);
@@ -39,7 +38,6 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (pointsGoal !== undefined) data.pointsGoal = parseInt(pointsGoal);
     if (pointsOwnGoal !== undefined) data.pointsOwnGoal = parseInt(pointsOwnGoal);
     if (pointsYellowCard !== undefined) data.pointsYellowCard = parseInt(pointsYellowCard);
-    if (pointsSecondYellow !== undefined) data.pointsSecondYellow = parseInt(pointsSecondYellow);
     if (pointsRedCard !== undefined) data.pointsRedCard = parseInt(pointsRedCard);
     if (pointsManOfMatch !== undefined) data.pointsManOfMatch = parseInt(pointsManOfMatch);
     if (pointsMonthlyPayment !== undefined) data.pointsMonthlyPayment = parseInt(pointsMonthlyPayment);

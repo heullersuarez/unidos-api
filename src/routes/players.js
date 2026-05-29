@@ -253,7 +253,6 @@ router.get('/:id/stats', authMiddleware, async (req, res, next) => {
     const totalGoals = matchPlayers.reduce((sum, mp) => sum + mp.goals, 0);
     const totalOwnGoals = matchPlayers.reduce((sum, mp) => sum + mp.ownGoals, 0);
     const totalYellowCards = matchPlayers.filter((mp) => mp.yellowCard).length;
-    const totalSecondYellow = matchPlayers.filter((mp) => mp.secondYellowCard).length;
     const totalRedCards = matchPlayers.filter((mp) => mp.redCard).length;
 
     const wins = matchPlayers.filter((mp) => {
@@ -271,7 +270,6 @@ router.get('/:id/stats', authMiddleware, async (req, res, next) => {
       totalGoals,
       totalOwnGoals,
       totalYellowCards,
-      totalSecondYellow,
       totalRedCards,
       wins,
       draws,
@@ -399,6 +397,8 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
     const existingPlayerSelect = {
       profilePhoto: true,
       isAdmin: true,
+      category: true,
+      jerseyNumber: true,
       ...(SUPPORTS_ADMIN_TYPE ? { adminType: true } : {}),
     };
 
@@ -484,6 +484,24 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (isAdminValue !== undefined) data.isAdmin = isAdminValue;
     if (SUPPORTS_ADMIN_TYPE && (normalizedAdminType !== undefined || isAdminValue === false)) {
       data.adminType = effectiveIsAdmin ? effectiveAdminType : null;
+    }
+
+    const nextCategory = data.category !== undefined ? data.category : existingPlayer.category;
+    const nextJerseyNumber = data.jerseyNumber !== undefined ? data.jerseyNumber : existingPlayer.jerseyNumber;
+
+    if (nextCategory !== undefined && Number.isInteger(nextJerseyNumber)) {
+      const conflictingPlayer = await prisma.player.findFirst({
+        where: {
+          id: { not: playerId },
+          category: nextCategory,
+          jerseyNumber: nextJerseyNumber,
+        },
+        select: { id: true },
+      });
+
+      if (conflictingPlayer) {
+        return res.status(409).json({ error: 'Número da camisa já está em uso na categoria selecionada.' });
+      }
     }
 
     let player;

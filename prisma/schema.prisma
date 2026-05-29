@@ -102,6 +102,8 @@ model Match {
   id                String      @id @default(uuid())
   date              DateTime
   category          Category
+  isFriendly        Boolean     @default(false) @map("is_friendly")
+  opponentName      String?     @map("opponent_name") @db.VarChar(120)
   goalsFor          Int         @default(0) @map("goals_for")
   goalsAgainst      Int         @default(0) @map("goals_against")
   result            MatchResult
@@ -267,4 +269,13 @@ model Settings {
   rankingEffectiveDate  DateTime? @map("ranking_effective_date")
 
   @@map("settings")
+}
+
+model Content {
+  key       String   @id @db.VarChar(60)
+  value     String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("contents")
 }
