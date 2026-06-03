@@ -14,6 +14,7 @@ const playerTrophyRoutes = require('./routes/playerTrophies');
 const rankingRoutes = require('./routes/ranking');
 const quizRoutes = require('./routes/quizzes');
 const settingsRoutes = require('./routes/settings');
+const contentRoutes = require('./routes/content');
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use('/player-trophies', playerTrophyRoutes);
 app.use('/ranking', rankingRoutes);
 app.use('/quizzes', quizRoutes);
 app.use('/settings', settingsRoutes);
+app.use('/content', contentRoutes);
 
 // Health check
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));

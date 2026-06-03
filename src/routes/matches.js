@@ -8,17 +8,7 @@ function buildCardFineTransactions(lineupPlayers, settings, matchId, matchDate) 
   const transactions = [];
 
   for (const mp of lineupPlayers) {
-    if (mp.secondYellowCard) {
-      transactions.push({
-        type: 'income',
-        category: 'other',
-        amount: settings ? settings.cardSecondYellow : 5.0,
-        description: `Multa segundo amarelo - partida ${matchId}`,
-        playerId: mp.playerId,
-        date: matchDate,
-        status: 'pending',
-      });
-    } else if (mp.yellowCard) {
+    if (mp.yellowCard) {
       transactions.push({
         type: 'income',
         category: 'other',
@@ -130,17 +120,26 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
       date, category, goalsFor, goalsAgainst,
+      isFriendly = false, opponentName,
       team1Color, team2Color, manOfTheMatchId,
       observations, players: lineupPlayers,
     } = req.body;
 
     // Validations
-    if (!date || !category || goalsFor == null || goalsAgainst == null || !team1Color || !team2Color || !manOfTheMatchId) {
-      return res.status(400).json({ error: 'Campos obrigatórios: date, category, goalsFor, goalsAgainst, team1Color, team2Color, manOfTheMatchId' });
+    if (!date || !category || goalsFor == null || goalsAgainst == null || !manOfTheMatchId) {
+      return res.status(400).json({ error: 'Campos obrigatórios: date, category, goalsFor, goalsAgainst, manOfTheMatchId' });
     }
 
-    if (team1Color === team2Color) {
+    if (!isFriendly && (!team1Color || !team2Color)) {
+      return res.status(400).json({ error: 'Selecione as cores dos times para súmula comum' });
+    }
+
+    if (!isFriendly && team1Color === team2Color) {
       return res.status(400).json({ error: 'As cores dos times devem ser diferentes' });
+    }
+
+    if (isFriendly && !String(opponentName || '').trim()) {
+      return res.status(400).json({ error: 'Informe o nome do time adversário para amistoso' });
     }
 
     if (!lineupPlayers || !Array.isArray(lineupPlayers)) {
@@ -151,8 +150,8 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     const team1Players = lineupPlayers.filter((p) => p.team === 'team1');
     const team2Players = lineupPlayers.filter((p) => p.team === 'team2');
 
-    if (team1Players.length < 8 || team2Players.length < 8) {
-      return res.status(400).json({ error: 'Cada time deve ter no mínimo 8 jogadores' });
+    if (team1Players.length < 8 || (!isFriendly && team2Players.length < 8)) {
+      return res.status(400).json({ error: isFriendly ? 'O Time 1 deve ter no mínimo 8 jogadores' : 'Cada time deve ter no mínimo 8 jogadores' });
     }
 
     // Check suspended players
@@ -195,11 +194,13 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
       data: {
         date: new Date(date),
         category,
+        isFriendly: Boolean(isFriendly),
+        opponentName: isFriendly ? String(opponentName).trim() : null,
         goalsFor,
         goalsAgainst,
         result,
-        team1Color,
-        team2Color,
+        team1Color: team1Color || '#005bbb',
+        team2Color: team2Color || '#FF7A00',
         manOfTheMatchId,
         observations: observations || null,
         matchPlayers: {
@@ -210,7 +211,6 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
             goals: p.goals || 0,
             ownGoals: p.ownGoals || 0,
             yellowCard: p.yellowCard || false,
-            secondYellowCard: p.secondYellowCard || false,
             redCard: p.redCard || false,
           })),
         },
@@ -233,19 +233,37 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
 // PUT /matches/:id
 router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
+    const existingMatch = await prisma.match.findUnique({ where: { id: req.params.id } });
+    if (!existingMatch) {
+      return res.status(404).json({ error: 'Partida não encontrada' });
+    }
+
     const {
       date, category, goalsFor, goalsAgainst,
+      isFriendly, opponentName,
       team1Color, team2Color, manOfTheMatchId,
       observations, players: lineupPlayers,
     } = req.body;
 
-    if (team1Color && team2Color && team1Color === team2Color) {
+    const nextIsFriendly = isFriendly !== undefined ? Boolean(isFriendly) : Boolean(existingMatch.isFriendly);
+
+    if (team1Color && team2Color && team1Color === team2Color && !nextIsFriendly) {
       return res.status(400).json({ error: 'As cores dos times devem ser diferentes' });
+    }
+
+    const nextOpponentName = opponentName !== undefined
+      ? String(opponentName || '').trim()
+      : String(existingMatch.opponentName || '').trim();
+
+    if (nextIsFriendly && !nextOpponentName) {
+      return res.status(400).json({ error: 'Informe o nome do time adversário para amistoso' });
     }
 
     const data = {};
     if (date !== undefined) data.date = new Date(date);
     if (category !== undefined) data.category = category;
+    if (isFriendly !== undefined) data.isFriendly = Boolean(isFriendly);
+    if (opponentName !== undefined) data.opponentName = String(opponentName || '').trim() || null;
     if (goalsFor !== undefined) data.goalsFor = goalsFor;
     if (goalsAgainst !== undefined) data.goalsAgainst = goalsAgainst;
     if (team1Color !== undefined) data.team1Color = team1Color;
@@ -265,8 +283,9 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (lineupPlayers && Array.isArray(lineupPlayers)) {
       const team1Players = lineupPlayers.filter((p) => p.team === 'team1');
       const team2Players = lineupPlayers.filter((p) => p.team === 'team2');
-      if (team1Players.length < 8 || team2Players.length < 8) {
-        return res.status(400).json({ error: 'Cada time deve ter no mínimo 8 jogadores' });
+      const friendlyForValidation = nextIsFriendly;
+      if (team1Players.length < 8 || (!friendlyForValidation && team2Players.length < 8)) {
+        return res.status(400).json({ error: friendlyForValidation ? 'O Time 1 deve ter no mínimo 8 jogadores' : 'Cada time deve ter no mínimo 8 jogadores' });
       }
 
       // Delete existing lineup and recreate
@@ -279,7 +298,6 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
           goals: p.goals || 0,
           ownGoals: p.ownGoals || 0,
           yellowCard: p.yellowCard || false,
-          secondYellowCard: p.secondYellowCard || false,
           redCard: p.redCard || false,
         })),
       };

@@ -12,7 +12,6 @@ const DEFAULT_POINTS = {
   pointsGoal: 1,
   pointsOwnGoal: -1,
   pointsYellowCard: -1,
-  pointsSecondYellow: -3,
   pointsRedCard: -2,
   pointsManOfMatch: 5,
   pointsMonthlyPayment: 5,
@@ -94,10 +93,8 @@ router.get('/', authMiddleware, async (req, res, next) => {
         totalPoints += mp.goals * pts.pointsGoal;
         totalPoints += mp.ownGoals * pts.pointsOwnGoal;
 
-        // Cards — second_yellow replaces yellow for scoring
-        if (mp.secondYellowCard) {
-          totalPoints += pts.pointsSecondYellow;
-        } else if (mp.yellowCard) {
+        // Cards
+        if (mp.yellowCard) {
           totalPoints += pts.pointsYellowCard;
         }
         if (mp.redCard) {

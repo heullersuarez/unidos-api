@@ -54,20 +54,35 @@ enum SuspensionReason {
   machucado
 }
 
+enum AdminType {
+  principal
+  auxiliar
+}
+
+enum FavoriteTeamLeague {
+  serie_a
+  serie_b
+}
+
 model Player {
   id                  String   @id @default(uuid())
   cpf                 String   @unique @db.VarChar(11)
   fullName            String   @map("full_name")
   nickname            String?  @db.VarChar(30)
   birthDate           DateTime @map("birth_date") @db.Date
+  admissionDate       DateTime @map("admission_date") @db.Date
   category            Category
   jerseyNumber        Int      @map("jersey_number")
   position            String?
   phoneNumber         String?  @map("phone_number") @db.VarChar(11)
+  favoriteTeamName    String?  @map("favorite_team_name") @db.VarChar(80)
+  favoriteTeamBadgeUrl String? @map("favorite_team_badge_url") @db.Text
+  favoriteTeamLeague  FavoriteTeamLeague? @map("favorite_team_league")
   profilePhoto        String?  @map("profile_photo") @db.Text
   passwordHash        String   @map("password_hash")
   mustChangePassword  Boolean  @default(true) @map("must_change_password")
   isAdmin             Boolean   @default(false) @map("is_admin")
+  adminType           AdminType? @map("admin_type")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -87,6 +102,8 @@ model Match {
   id                String      @id @default(uuid())
   date              DateTime
   category          Category
+  isFriendly        Boolean     @default(false) @map("is_friendly")
+  opponentName      String?     @map("opponent_name") @db.VarChar(120)
   goalsFor          Int         @default(0) @map("goals_for")
   goalsAgainst      Int         @default(0) @map("goals_against")
   result            MatchResult
@@ -162,6 +179,7 @@ model Suspension {
   playerId   String           @unique @map("player_id")
   player     Player           @relation(fields: [playerId], references: [id])
   reason     SuspensionReason
+  reasonDetails String?       @map("reason_details") @db.Text
   debtAmount Decimal?         @map("debt_amount") @db.Decimal(10, 2)
   createdAt  DateTime         @default(now()) @map("created_at")
   updatedAt  DateTime         @updatedAt @map("updated_at")
@@ -251,4 +269,13 @@ model Settings {
   rankingEffectiveDate  DateTime? @map("ranking_effective_date")
 
   @@map("settings")
+}
+
+model Content {
+  key       String   @id @db.VarChar(60)
+  value     String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("contents")
 }
