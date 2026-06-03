@@ -8,56 +8,6 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-const POSITIONS = ['Goleiro', 'Zagueiro', 'Lateral', 'Volante', 'Meia', 'Atacante'];
-
-function buildCPF(baseNineDigits) {
-  const digits = baseNineDigits.split('').map(Number);
-
-  let sum = 0;
-  for (let i = 0; i < 9; i += 1) {
-    sum += digits[i] * (10 - i);
-  }
-
-  let first = (sum * 10) % 11;
-  if (first === 10) first = 0;
-
-  sum = 0;
-  for (let i = 0; i < 9; i += 1) {
-    sum += digits[i] * (11 - i);
-  }
-  sum += first * 2;
-
-  let second = (sum * 10) % 11;
-  if (second === 10) second = 0;
-
-  return `${baseNineDigits}${first}${second}`;
-}
-
-function generatePlayers(category, count, startBase, startJersey) {
-  return Array.from({ length: count }, (_item, index) => {
-    const playerIndex = index + 1;
-    const baseNineDigits = String(startBase + index).padStart(9, '0');
-
-    return {
-      cpf: buildCPF(baseNineDigits),
-      fullName: `Jogador ${category === 'novos' ? 'Novo' : 'Veterano'} ${String(playerIndex).padStart(2, '0')}`,
-      nickname: `J${String(playerIndex).padStart(2, '0')}`,
-      birthDate: new Date(
-        category === 'novos'
-          ? `200${(playerIndex % 10) + 1}-0${(playerIndex % 9) + 1}-15`
-          : `198${(playerIndex % 10)}-0${(playerIndex % 9) + 1}-10`
-      ),
-      admissionDate: new Date('2026-01-01'),
-      category,
-      jerseyNumber: startJersey + index,
-      position: POSITIONS[index % POSITIONS.length],
-      phoneNumber: `3598${String(1000000 + playerIndex).slice(-7)}`,
-      mustChangePassword: true,
-      isAdmin: false,
-    };
-  });
-}
-
 async function main() {
   console.log('Dropping all data...');
 
@@ -95,7 +45,7 @@ async function main() {
 
   const hash = await bcrypt.hash('123456', 10);
 
-  console.log('Creating admin...');
+  console.log('Creating initial player...');
   await prisma.player.create({
     data: {
       cpf: '09069266610',
@@ -104,8 +54,8 @@ async function main() {
       birthDate: new Date('1991-01-01'),
       admissionDate: new Date('2026-01-01'),
       category: 'veteranos',
-      jerseyNumber: 999,
-      position: 'Zagueiro',
+      jerseyNumber: 41,
+      position: 'number',
       phoneNumber: '35988181487',
       passwordHash: hash,
       mustChangePassword: true,
@@ -114,18 +64,7 @@ async function main() {
     },
   });
 
-  console.log('Creating 15 +novos and 15 veteranos users...');
-  const novosPlayers = generatePlayers('novos', 15, 200000000, 1);
-  const veteranosPlayers = generatePlayers('veteranos', 15, 300000000, 1);
-
-  await prisma.player.createMany({
-    data: [...novosPlayers, ...veteranosPlayers].map(player => ({
-      ...player,
-      passwordHash: hash,
-    })),
-  });
-
-  console.log('Seed completed: 31 users (1 admin, 15 +novos, 15 veteranos)');
+  console.log('Seed completed: 1 initial player (admin principal)');
 }
 
 main()
