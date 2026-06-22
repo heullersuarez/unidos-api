@@ -10,7 +10,7 @@ let s3Client = null;
 function getS3Client() {
   if (!s3Client && USE_S3) {
     s3Client = new S3Client({
-      region: process.env.BUCKET_REGION || 'auto',
+      region: 'auto',
       endpoint: process.env.BUCKET_ENDPOINT,
       credentials: {
         accessKeyId: process.env.BUCKET_ACCESS_KEY_ID,
