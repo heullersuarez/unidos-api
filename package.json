@@ -10,7 +10,6 @@
     "prisma:generate": "npx prisma generate",
     "prisma:migrate": "npx prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
-    "backup": "node scripts/backup.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
