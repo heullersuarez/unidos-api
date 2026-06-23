@@ -1,3 +1,4 @@
+require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { Pool } = require('pg');
@@ -29,6 +30,7 @@ async function main() {
       id: 1,
       monthlyFeeAmount: 30.0,
       cardYellow: 2.0,
+      cardSecondYellow: 5.0,
       cardRed: 10.0,
       pointsPresence: 3,
       pointsWin: 3,
@@ -36,6 +38,7 @@ async function main() {
       pointsGoal: 1,
       pointsOwnGoal: -1,
       pointsYellowCard: -1,
+      pointsSecondYellow: -3,
       pointsRedCard: -2,
       pointsManOfMatch: 5,
       pointsMonthlyPayment: 5,
@@ -44,26 +47,24 @@ async function main() {
 
   const hash = await bcrypt.hash('123456', 10);
 
-  console.log('Creating initial player...');
+  console.log('Creating admin...');
   await prisma.player.create({
     data: {
       cpf: '09069266610',
       fullName: 'Nival Martins',
       nickname: null,
       birthDate: new Date('1991-01-01'),
-      admissionDate: new Date('2026-01-01'),
       category: 'veteranos',
-      jerseyNumber: 41,
-      position: 'number',
+      jerseyNumber: 999,
+      position: 'Zagueiro',
       phoneNumber: '35988181487',
       passwordHash: hash,
       mustChangePassword: true,
       isAdmin: true,
-      adminType: 'principal',
     },
   });
 
-  console.log('Seed completed: 1 initial player (admin principal)');
+  console.log('Seed completed: 1 admin');
 }
 
 main()
