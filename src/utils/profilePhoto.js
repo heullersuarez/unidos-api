@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
+const sharp = require('sharp');
 
 const PROFILE_PHOTO_DIR = 'uploads/profile-photos';
 const PROFILE_PHOTO_PREFIX = `${PROFILE_PHOTO_DIR}/`;
@@ -9,9 +10,11 @@ const PROFILE_PHOTO_ABSOLUTE_DIR = path.join(__dirname, '..', '..', PROFILE_PHOT
 const MIME_TO_EXTENSION = {
   'image/jpeg': 'jpg',
   'image/jpg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
+  'image/png': 'jpg',
+  'image/webp': 'jpg',
+  'image/gif': 'jpg',
+  'image/heic': 'jpg',
+  'image/heif': 'jpg',
 };
 
 function isLocalProfilePhotoPath(value) {
@@ -54,9 +57,14 @@ async function saveProfilePhotoFromBase64(dataUrl) {
 
   await fs.mkdir(PROFILE_PHOTO_ABSOLUTE_DIR, { recursive: true });
 
-  const fileName = `${Date.now()}-${crypto.randomUUID()}.${parsed.extension}`;
+  const compressedBuffer = await sharp(parsed.buffer)
+    .resize({ width: 800, withoutEnlargement: true })
+    .jpeg({ quality: 75 })
+    .toBuffer();
+
+  const fileName = `${Date.now()}-${crypto.randomUUID()}.jpg`;
   const absolutePath = path.join(PROFILE_PHOTO_ABSOLUTE_DIR, fileName);
-  await fs.writeFile(absolutePath, parsed.buffer);
+  await fs.writeFile(absolutePath, compressedBuffer);
 
   return `${PROFILE_PHOTO_DIR}/${fileName}`;
 }
