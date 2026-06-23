@@ -27,7 +27,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
     const effectiveDate = settings?.rankingEffectiveDate;
 
     // Get all non-suspended players
-    const playerWhere = { suspensions: { none: {} } };
+    const playerWhere = { isHidden: false, suspensions: { none: {} } };
     if (category) playerWhere.category = category;
 
     const players = await prisma.player.findMany({

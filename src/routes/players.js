@@ -161,7 +161,7 @@ function normalizeProfilePhotoInput(value) {
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
     const { category, suspended } = req.query;
-    const where = {};
+    const where = { isHidden: false };
 
     if (category) where.category = category;
 
@@ -188,7 +188,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 router.get('/birthdays', authMiddleware, async (req, res, next) => {
   try {
     const players = await prisma.player.findMany({
-      where: { suspensions: { none: {} } },
+      where: { isHidden: false, suspensions: { none: {} } },
       select: { id: true, fullName: true, nickname: true, birthDate: true, profilePhoto: true },
       orderBy: { birthDate: 'asc' },
     });

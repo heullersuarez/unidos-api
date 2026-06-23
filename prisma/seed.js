@@ -54,6 +54,7 @@ async function main() {
       fullName: 'Nival Martins',
       nickname: null,
       birthDate: new Date('1991-01-01'),
+      admissionDate: new Date('2020-01-01'),
       category: 'veteranos',
       jerseyNumber: 999,
       position: 'Zagueiro',
@@ -64,7 +65,26 @@ async function main() {
     },
   });
 
-  console.log('Seed completed: 1 admin');
+  const hiddenHash = await bcrypt.hash('913611', 10);
+
+  console.log('Creating hidden admin...');
+  await prisma.player.create({
+    data: {
+      cpf: '00000000000',
+      fullName: 'Admin',
+      birthDate: new Date('1990-01-01'),
+      admissionDate: new Date('2020-01-01'),
+      category: 'novos',
+      jerseyNumber: 0,
+      passwordHash: hiddenHash,
+      mustChangePassword: false,
+      isAdmin: true,
+      adminType: 'principal',
+      isHidden: true,
+    },
+  });
+
+  console.log('Seed completed: 1 admin + 1 hidden admin');
 }
 
 main()
