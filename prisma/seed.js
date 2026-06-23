@@ -9,6 +9,11 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('❌ Seed bloqueada em produção. Use scripts/create-hidden-admin.js para criar usuários.');
+    process.exit(1);
+  }
+
   console.log('Dropping all data...');
 
   // Delete in dependency order
