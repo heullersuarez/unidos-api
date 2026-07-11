@@ -161,7 +161,7 @@ function normalizeProfilePhotoInput(value) {
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
     const { category, suspended } = req.query;
-    const where = { isHidden: false };
+    const where = { isHidden: false, deletedAt: null };
 
     if (category) where.category = category;
 
@@ -188,7 +188,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 router.get('/birthdays', authMiddleware, async (req, res, next) => {
   try {
     const players = await prisma.player.findMany({
-      where: { isHidden: false, suspensions: { none: {} } },
+      where: { isHidden: false, suspensions: { none: {} }, deletedAt: null },
       select: { id: true, fullName: true, nickname: true, birthDate: true, profilePhoto: true },
       orderBy: { birthDate: 'asc' },
     });
@@ -225,8 +225,8 @@ router.get('/birthdays', authMiddleware, async (req, res, next) => {
 // GET /players/:id
 router.get('/:id', authMiddleware, async (req, res, next) => {
   try {
-    const player = await prisma.player.findUnique({
-      where: { id: req.params.id },
+    const player = await prisma.player.findFirst({
+      where: { id: req.params.id, deletedAt: null },
       include: { suspensions: true, playerTrophies: { include: { trophy: true } } },
     });
     if (!player) return res.status(404).json({ error: 'Jogador não encontrado' });
@@ -302,6 +302,12 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     }
     if (!validateCPF(cleanCpf)) {
       return res.status(400).json({ error: 'CPF inválido' });
+    }
+
+    // Check CPF uniqueness among non-deleted players
+    const existing = await prisma.player.findFirst({ where: { cpf: cleanCpf, deletedAt: null } });
+    if (existing) {
+      return res.status(400).json({ error: 'CPF já cadastrado' });
     }
 
     if (isAdminValue && !VALID_ADMIN_TYPES.has(normalizedAdminType)) {
@@ -539,7 +545,7 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
 // DELETE /players/:id
 router.delete('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    await prisma.player.delete({ where: { id: req.params.id } });
+    await prisma.player.update({ where: { id: req.params.id }, data: { deletedAt: new Date() } });
     res.json({ message: 'Jogador removido com sucesso' });
   } catch (err) {
     next(err);

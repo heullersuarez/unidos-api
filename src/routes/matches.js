@@ -72,7 +72,7 @@ async function syncPendingCardFines(matchId) {
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
     const { category, date } = req.query;
-    const where = {};
+    const where = { deletedAt: null };
     if (category) where.category = category;
     if (date) {
       const start = new Date(date);
@@ -98,8 +98,8 @@ router.get('/', authMiddleware, async (req, res, next) => {
 // GET /matches/:id
 router.get('/:id', authMiddleware, async (req, res, next) => {
   try {
-    const match = await prisma.match.findUnique({
-      where: { id: req.params.id },
+    const match = await prisma.match.findFirst({
+      where: { id: req.params.id, deletedAt: null },
       include: {
         manOfTheMatch: { select: { id: true, fullName: true, nickname: true } },
         matchPlayers: {
@@ -233,7 +233,7 @@ router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
 // PUT /matches/:id
 router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    const existingMatch = await prisma.match.findUnique({ where: { id: req.params.id } });
+    const existingMatch = await prisma.match.findFirst({ where: { id: req.params.id, deletedAt: null } });
     if (!existingMatch) {
       return res.status(404).json({ error: 'Partida não encontrada' });
     }
@@ -323,7 +323,7 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
 // DELETE /matches/:id
 router.delete('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
-    await prisma.match.delete({ where: { id: req.params.id } });
+    await prisma.match.update({ where: { id: req.params.id }, data: { deletedAt: new Date() } });
     res.json({ message: 'Partida removida com sucesso' });
   } catch (err) {
     next(err);

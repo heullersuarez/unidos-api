@@ -18,6 +18,12 @@ const allowedKeys = new Set([
   'biography_text',
   'biography_title',
   'biography_subtitle',
+  'sponsor_master',
+  'sponsor_diamante',
+  'sponsor_platina',
+  'sponsor_ouro',
+  'sponsor_prata',
+  'sponsor_bronze',
 ]);
 
 const isAllowedKey = (key) => allowedKeys.has(key);
