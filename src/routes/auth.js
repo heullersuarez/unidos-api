@@ -18,7 +18,7 @@ router.post('/login', async (req, res, next) => {
       return res.status(400).json({ error: 'CPF e senha são obrigatórios' });
     }
 
-    const player = await prisma.player.findUnique({ where: { cpf } });
+    const player = await prisma.player.findFirst({ where: { cpf, deletedAt: null } });
     if (!player) {
       return res.status(401).json({ error: 'CPF não encontrado' });
     }
@@ -133,7 +133,7 @@ router.post('/recover-password/verify-identity', async (req, res, next) => {
       return res.status(400).json({ error: 'CPF inválido' });
     }
 
-    const player = await prisma.player.findUnique({ where: { cpf: cleanCpf } });
+    const player = await prisma.player.findFirst({ where: { cpf: cleanCpf, deletedAt: null } });
     if (!player || cleanPhoneNumber(player.phoneNumber) !== cleanPhone) {
       return res.status(404).json({ error: 'Jogador não encontrado com esses dados' });
     }
