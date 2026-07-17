@@ -65,8 +65,8 @@ const upsertContentValue = async (key, value) => {
   return rows[0];
 };
 
-// GET /content/:key
-router.get('/:key', authMiddleware, async (req, res, next) => {
+// GET /content/:key — public (sponsor logos are shown to all users, including on splash screen)
+router.get('/:key', async (req, res, next) => {
   try {
     const key = String(req.params.key || '');
     if (!isAllowedKey(key)) {
