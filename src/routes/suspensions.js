@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
+const idempotencyMiddleware = require('../middlewares/idempotency');
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 });
 
 // POST /suspensions
-router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
+router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const { playerId, reason, debtAmount, reasonDetails } = req.body;
     if (!playerId || !reason) {

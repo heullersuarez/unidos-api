@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
+const idempotencyMiddleware = require('../middlewares/idempotency');
 
 const router = express.Router();
 
@@ -54,7 +55,7 @@ router.get('/summary', authMiddleware, async (req, res, next) => {
 });
 
 // POST /financial/transactions
-router.post('/transactions', authMiddleware, adminMiddleware, async (req, res, next) => {
+router.post('/transactions', authMiddleware, idempotencyMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const { type, category, amount, description, playerId, date, status } = req.body;
 

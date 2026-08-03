@@ -281,3 +281,21 @@ model Content {
 
   @@map("contents")
 }
+
+// Chaves de idempotência para proteger contra requisições duplicadas
+// (ex: retry automático de POST que perde a resposta por cold start).
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  method      String   @db.VarChar(10)
+  path        String   @db.VarChar(255)
+  bodyHash    String   @map("body_hash") @db.VarChar(64)
+  response    Json?
+  statusCode  Int      @default(200) @map("status_code")
+  createdAt   DateTime @default(now()) @map("created_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@unique([userId, method, path, bodyHash])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}

@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
+const idempotencyMiddleware = require('../middlewares/idempotency');
 
 const router = express.Router();
 
@@ -76,7 +77,7 @@ router.get('/active', authMiddleware, async (req, res, next) => {
 });
 
 // POST /quizzes/:id/answer
-router.post('/:id/answer', authMiddleware, async (req, res, next) => {
+router.post('/:id/answer', authMiddleware, idempotencyMiddleware, async (req, res, next) => {
   try {
     const { selectedAnswer } = req.body;
     if (!selectedAnswer || typeof selectedAnswer !== 'string') {
@@ -135,7 +136,7 @@ router.post('/:id/answer', authMiddleware, async (req, res, next) => {
 });
 
 // POST /quizzes
-router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
+router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const { question, options, correctAnswer, isActive } = req.body;
     if (!question || !options || !correctAnswer) {

@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
+const idempotencyMiddleware = require('../middlewares/idempotency');
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 });
 
 // POST /trophies
-router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
+router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const { name, imageUrl } = req.body;
     if (!name) return res.status(400).json({ error: 'Nome é obrigatório' });

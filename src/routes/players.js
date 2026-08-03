@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const { authMiddleware, adminMiddleware } = require('../middlewares/auth');
+const idempotencyMiddleware = require('../middlewares/idempotency');
 const { validateCPF } = require('../utils/cpf');
 const {
   saveProfilePhotoFromBase64,
@@ -282,7 +283,7 @@ router.get('/:id/stats', authMiddleware, async (req, res, next) => {
 });
 
 // POST /players
-router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
+router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
       cpf, fullName, nickname, birthDate, admissionDate, category, jerseyNumber,
