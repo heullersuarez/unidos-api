@@ -1,9 +1,3 @@
--- DropIndex
-DROP INDEX "players_cpf_key";
-
--- DropIndex
-DROP INDEX "players_jersey_number_category_key";
-
 -- CreateTable
 CREATE TABLE "idempotency_keys" (
     "id" TEXT NOT NULL,
