@@ -35,8 +35,7 @@ router.post('/login', async (req, res, next) => {
 
     const token = jwt.sign(
       { id: player.id, cpf: player.cpf, isAdmin: player.isAdmin },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+      process.env.JWT_SECRET
     );
 
     res.json({
