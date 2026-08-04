@@ -83,7 +83,10 @@ router.post('/transactions', authMiddleware, idempotencyMiddleware, adminMiddlew
       },
     });
 
-    res.status(201).json(transaction);
+    res.status(201).json({
+      ...transaction,
+      amount: Number(transaction.amount),
+    });
   } catch (err) {
     next(err);
   }
@@ -129,6 +132,10 @@ router.delete('/transactions/:id', authMiddleware, adminMiddleware, async (req, 
     await prisma.financialTransaction.delete({ where: { id: req.params.id } });
     res.json({ message: 'Transação removida com sucesso' });
   } catch (err) {
+    // Já removida (retry / resposta perdida) — trata como sucesso
+    if (err && err.code === 'P2025') {
+      return res.json({ message: 'Transação já removida' });
+    }
     next(err);
   }
 });
