@@ -103,6 +103,16 @@ async function syncMonthlyPaymentsForPlayer(player) {
     return;
   }
 
+  const admissionDate = new Date(player.admissionDate);
+  const admissionYear = admissionDate.getFullYear();
+  const admissionMonth = admissionDate.getMonth() + 1;
+
+  // Never generate a fee for a month before the player's admission.
+  if (admissionYear > currentYear) return;
+  const startMonth = admissionYear === currentYear
+    ? Math.max(currentMonth, admissionMonth)
+    : currentMonth;
+
   const settings = await prisma.settings.findFirst();
   const feeAmount = settings ? settings.monthlyFeeAmount : 30.0;
 
@@ -110,7 +120,7 @@ async function syncMonthlyPaymentsForPlayer(player) {
     where: {
       playerId: player.id,
       year: currentYear,
-      month: { gte: currentMonth },
+      month: { gte: startMonth },
     },
     select: { month: true },
   });
@@ -118,7 +128,7 @@ async function syncMonthlyPaymentsForPlayer(player) {
   const existingMonths = new Set(existingPayments.map((p) => p.month));
   const missingPayments = [];
 
-  for (let m = currentMonth; m <= 12; m += 1) {
+  for (let m = startMonth; m <= 12; m += 1) {
     if (existingMonths.has(m)) continue;
     missingPayments.push({
       playerId: player.id,
@@ -456,13 +466,7 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
       }
       data.birthDate = parsedBirthDate;
     }
-    if (admissionDate !== undefined) {
-      const parsedAdmissionDate = parseDateOnlyInput(admissionDate);
-      if (!parsedAdmissionDate) {
-        return res.status(400).json({ error: 'admissionDate deve estar no formato de data valido (YYYY-MM-DD).' });
-      }
-      data.admissionDate = parsedAdmissionDate;
-    }
+    // admissionDate is immutable after creation to keep monthly fee history consistent.
     if (category !== undefined) data.category = category;
     if (jerseyNumber !== undefined) data.jerseyNumber = parseInt(jerseyNumber);
     if (position !== undefined) data.position = position;
