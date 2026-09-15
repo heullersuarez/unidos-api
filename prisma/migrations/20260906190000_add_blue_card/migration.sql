@@ -1,0 +1,3 @@
+ALTER TABLE "match_players" ADD COLUMN "blue_card" BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE "settings" ADD COLUMN "card_blue" DECIMAL(10,2) NOT NULL DEFAULT 20.00;

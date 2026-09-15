@@ -92,6 +92,7 @@ model Player {
   suspensions         Suspension[]
   playerTrophies      PlayerTrophy[]
   matchPlayers        MatchPlayer[]
+  blueCards           MatchBlueCard[]
   manOfTheMatchIn     Match[]              @relation("ManOfTheMatch")
   financialTransactions FinancialTransaction[]
   quizAnswers          QuizAnswer[]
@@ -118,6 +119,7 @@ model Match {
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
   matchPlayers      MatchPlayer[]
+  blueCards         MatchBlueCard[]
 
   @@map("matches")
 }
@@ -138,6 +140,17 @@ model MatchPlayer {
 
   @@unique([matchId, playerId])
   @@map("match_players")
+}
+
+model MatchBlueCard {
+  id       String @id @default(uuid())
+  matchId  String @map("match_id")
+  match    Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id])
+
+  @@unique([matchId, playerId])
+  @@map("match_blue_cards")
 }
 
 model FinancialTransaction {
@@ -257,6 +270,7 @@ model Settings {
   cardYellow            Decimal  @default(2.00) @map("card_yellow") @db.Decimal(10, 2)
   cardSecondYellow      Decimal  @default(5.00) @map("card_second_yellow") @db.Decimal(10, 2)
   cardRed               Decimal  @default(10.00) @map("card_red") @db.Decimal(10, 2)
+  cardBlue              Decimal  @default(20.00) @map("card_blue") @db.Decimal(10, 2)
   pointsPresence        Int      @default(3) @map("points_presence")
   pointsWin             Int      @default(3) @map("points_win")
   pointsDraw            Int      @default(1) @map("points_draw")

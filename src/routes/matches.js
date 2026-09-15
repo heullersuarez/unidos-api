@@ -5,7 +5,7 @@ const idempotencyMiddleware = require('../middlewares/idempotency');
 
 const router = express.Router();
 
-function buildCardFineTransactions(lineupPlayers, settings, matchId, matchDate) {
+function buildCardFineTransactions(lineupPlayers, blueCards, settings, matchId, matchDate) {
   const transactions = [];
 
   for (const mp of lineupPlayers) {
@@ -32,6 +32,19 @@ function buildCardFineTransactions(lineupPlayers, settings, matchId, matchDate) 
         status: 'pending',
       });
     }
+
+  }
+
+  for (const blueCard of blueCards) {
+    transactions.push({
+      type: 'income',
+      category: 'other',
+      amount: settings ? settings.cardBlue : 20.0,
+      description: `Multa cartão azul - partida ${matchId}`,
+      playerId: blueCard.playerId,
+      date: matchDate,
+      status: 'pending',
+    });
   }
 
   return transactions;
@@ -42,7 +55,7 @@ async function syncPendingCardFines(matchId) {
     prisma.settings.findFirst(),
     prisma.match.findUnique({
       where: { id: matchId },
-      include: { matchPlayers: true },
+      include: { matchPlayers: true, blueCards: true },
     }),
   ]);
 
@@ -59,6 +72,7 @@ async function syncPendingCardFines(matchId) {
 
   const fines = buildCardFineTransactions(
     matchWithPlayers.matchPlayers,
+    matchWithPlayers.blueCards,
     settings,
     matchId,
     matchWithPlayers.date,
@@ -87,6 +101,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
       include: {
         manOfTheMatch: { select: { id: true, fullName: true, nickname: true } },
         matchPlayers: true,
+        blueCards: true,
       },
       orderBy: { date: 'desc' },
     });
@@ -107,6 +122,7 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
           include: { player: { select: { id: true, fullName: true, nickname: true, jerseyNumber: true, position: true } } },
           orderBy: [{ team: 'asc' }, { role: 'asc' }],
         },
+        blueCards: true,
       },
     });
     if (!match) return res.status(404).json({ error: 'Partida não encontrada' });
@@ -123,7 +139,7 @@ router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (
       date, category, goalsFor, goalsAgainst,
       isFriendly = false, opponentName,
       team1Color, team2Color, manOfTheMatchId,
-      observations, players: lineupPlayers,
+      observations, players: lineupPlayers, blueCardPlayerIds = [],
     } = req.body;
 
     // Validations
@@ -222,6 +238,13 @@ router.post('/', authMiddleware, idempotencyMiddleware, adminMiddleware, async (
       },
     });
 
+    if (Array.isArray(blueCardPlayerIds) && blueCardPlayerIds.length > 0) {
+      await prisma.matchBlueCard.createMany({
+        data: blueCardPlayerIds.map((playerId) => ({ matchId: match.id, playerId })),
+        skipDuplicates: true,
+      });
+    }
+
     // Create pending income entries for card fines using current settings values.
     await syncPendingCardFines(match.id);
 
@@ -243,7 +266,7 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
       date, category, goalsFor, goalsAgainst,
       isFriendly, opponentName,
       team1Color, team2Color, manOfTheMatchId,
-      observations, players: lineupPlayers,
+      observations, players: lineupPlayers, blueCardPlayerIds,
     } = req.body;
 
     const nextIsFriendly = isFriendly !== undefined ? Boolean(isFriendly) : Boolean(existingMatch.isFriendly);
@@ -304,11 +327,22 @@ router.put('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
       };
     }
 
+    if (Array.isArray(blueCardPlayerIds)) {
+      await prisma.matchBlueCard.deleteMany({ where: { matchId: req.params.id } });
+      if (blueCardPlayerIds.length > 0) {
+        await prisma.matchBlueCard.createMany({
+          data: blueCardPlayerIds.map((playerId) => ({ matchId: req.params.id, playerId })),
+          skipDuplicates: true,
+        });
+      }
+    }
+
     const match = await prisma.match.update({
       where: { id: req.params.id },
       data,
       include: {
         matchPlayers: { include: { player: { select: { id: true, fullName: true, nickname: true } } } },
+        blueCards: true,
         manOfTheMatch: { select: { id: true, fullName: true, nickname: true } },
       },
     });

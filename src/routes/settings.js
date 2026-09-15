@@ -21,7 +21,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
   try {
     const {
-      monthlyFeeAmount, cardYellow, cardRed,
+      monthlyFeeAmount, cardYellow, cardRed, cardBlue,
       pointsPresence, pointsWin, pointsDraw, pointsGoal,
       pointsOwnGoal, pointsYellowCard,
       pointsRedCard, pointsManOfMatch, pointsMonthlyPayment, pointsQuiz,
@@ -32,6 +32,7 @@ router.put('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     if (monthlyFeeAmount !== undefined) data.monthlyFeeAmount = parseFloat(monthlyFeeAmount);
     if (cardYellow !== undefined) data.cardYellow = parseFloat(cardYellow);
     if (cardRed !== undefined) data.cardRed = parseFloat(cardRed);
+    if (cardBlue !== undefined) data.cardBlue = parseFloat(cardBlue);
     if (pointsPresence !== undefined) data.pointsPresence = parseInt(pointsPresence);
     if (pointsWin !== undefined) data.pointsWin = parseInt(pointsWin);
     if (pointsDraw !== undefined) data.pointsDraw = parseInt(pointsDraw);
