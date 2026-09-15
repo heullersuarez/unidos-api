@@ -4,7 +4,7 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "start": "npx prisma migrate resolve --applied 20260711145055_init || true && npx prisma migrate resolve --applied 20260711200000_soft_delete_players_matches || true && npx prisma migrate deploy && node src/server.js",
+    "start": "npx prisma migrate deploy && node src/server.js",
     "postinstall": "prisma generate",
     "dev": "nodemon src/server.js",
     "prisma:generate": "npx prisma generate",
